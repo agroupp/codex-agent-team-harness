@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="trailcheck-fixtures" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>ridge-loop</name>
+    <type>dirt</type>
+    <trkseg>
+      <trkpt lat="47.3000" lon="11.4000"><ele>900</ele></trkpt>
+      <trkpt lat="47.3010" lon="11.4000"><ele>920</ele></trkpt>
+      <trkpt lat="47.3020" lon="11.4000"><ele>945</ele></trkpt>
+      <trkpt lat="47.3030" lon="11.4000"><ele>970</ele></trkpt>
+      <trkpt lat="47.3040" lon="11.4000"><ele>990</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

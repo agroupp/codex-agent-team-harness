@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="trailcheck-fixtures" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>pine-traverse</name>
+    <type>dirt</type>
+    <trkseg>
+      <trkpt lat="47.3200" lon="11.4200"><ele>700</ele></trkpt>
+      <trkpt lat="47.3210" lon="11.4200"><ele>708</ele></trkpt>
+      <trkpt lat="47.3220" lon="11.4200"><ele>716</ele></trkpt>
+      <trkpt lat="47.3230" lon="11.4200"><ele>722</ele></trkpt>
+      <trkpt lat="47.3240" lon="11.4200"><ele>728</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

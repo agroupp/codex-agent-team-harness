@@ -1,0 +1,24 @@
+# Project config. Codex loads it only after you trust this project.
+
+# Beta permission profile: every seat in this session can write only here.
+default_permissions = "team"
+
+[permissions.team]
+description = "Five-seat harness: source, tests, the team/ folder and git."
+
+[permissions.team.filesystem]
+":minimal" = "read"
+":tmpdir" = "write"
+
+[permissions.team.filesystem.":workspace_roots"]
+"." = "read"
+"src" = "write"
+"test" = "write"
+"team" = "write"
+".git" = "write"
+
+[permissions.team.network]
+enabled = false
+
+[agents]
+max_concurrent_threads_per_session = 4

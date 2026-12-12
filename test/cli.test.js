@@ -1,0 +1,16 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { run } from "../src/cli.js";
+
+test("prints one row per track", () => {
+  const out = run(["--feed", "fixtures/conditions-dry.json",
+    "fixtures/ridge-loop.gpx", "fixtures/river-path.gpx", "fixtures/pine-traverse.gpx"]);
+  assert.match(out, /conditions for 2026-06-01/);
+  assert.match(out, /ridge-loop .* steep/);
+  assert.match(out, /river-path .* open/);
+  assert.match(out, /pine-traverse .* open/);
+});
+
+test("needs --feed and at least one track", () => {
+  assert.throws(() => run(["fixtures/ridge-loop.gpx"]), /usage/);
+});

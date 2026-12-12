@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="trailcheck-fixtures" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>river-path</name>
+    <type>paved</type>
+    <trkseg>
+      <trkpt lat="47.3100" lon="11.4100"><ele>500</ele></trkpt>
+      <trkpt lat="47.3110" lon="11.4100"><ele>501</ele></trkpt>
+      <trkpt lat="47.3120" lon="11.4100"><ele>502</ele></trkpt>
+      <trkpt lat="47.3130" lon="11.4100"><ele>501</ele></trkpt>
+      <trkpt lat="47.3140" lon="11.4100"><ele>500</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

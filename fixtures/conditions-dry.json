@@ -1,0 +1,18 @@
+{
+  "date": "2026-06-01",
+  "source": "fixture",
+  "trails": {
+    "ridge-loop": {
+      "closed": false,
+      "rain24hMm": 0
+    },
+    "river-path": {
+      "closed": false,
+      "rain24hMm": 0
+    },
+    "pine-traverse": {
+      "closed": false,
+      "rain24hMm": 0
+    }
+  }
+}

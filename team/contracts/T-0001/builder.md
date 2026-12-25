@@ -15,6 +15,6 @@ Read the code, fixtures and findings in team/PROGRESS.md. Edit only the files be
 ## DONE WHEN
 - Rain alone closes dirt trails at exactly 25 mm and above in 24 hours. Below 25 mm it has no effect.
 - Non-dirt trails retain their existing status and reasons, including in heavy rain.
-- The report identifies rain as a reason and retains any other applicable reasons.
-- Tests isolate below-threshold, exact-threshold, above-threshold and non-dirt behavior and check the reported reason.
+- Explicit operator closures still win and keep their note. Otherwise, rain closures take precedence over steep grade. The note identifies rain and the amount over 24 hours.
+- Tests isolate below-threshold, exact-threshold, above-threshold and non-dirt behavior, check operator precedence and verify the storm report's closure reasons and unchanged paved row.
 - `npm test` passes.

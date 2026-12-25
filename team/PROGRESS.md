@@ -2,9 +2,15 @@
 
 ## Now
 
-- T-0001 · Three readers finished. All 8 baseline tests passed. The builder will update reporting and tests.
+- T-0001 · Awaiting the Verifier. The independent reviewer approved `b0ab068` without findings. The Lead committed the verdict in `2b1486c`.
 
 ## Findings
+
+### T-0001 · Implementation and checks
+
+- All 8 baseline tests passed. The builder saw the new threshold and storm tests fail before adding the rule. All 14 tests now pass.
+- The Lead confirmed the builder changed only `src/report.js`, `test/report.test.js` and `test/cli.test.js`. The working tree was clean at review.
+- In the storm report, both dirt trails showed `closed` with `31 mm of rain in 24 hours`. In the dry report, ridge-loop remained steep and pine-traverse remained open. Paved river-path stayed open in both reports.
 
 ### T-0001 · GPX reader
 

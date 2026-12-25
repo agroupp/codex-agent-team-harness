@@ -2,7 +2,7 @@
 
 ## Now
 
-- T-0001 · Awaiting the Verifier. The independent reviewer approved `b0ab068` without findings. The Lead committed the verdict in `2b1486c`.
+- Nothing in progress.
 
 ## Findings
 
@@ -34,7 +34,7 @@
 
 ## Done
 
-- None.
+- 2026-12-25 · T-0001 · Dirt trails close at 25 mm or more of rain in 24 hours. The independent reviewer approved `b0ab068` without findings. The Lead committed the verdict in `2b1486c`. All 18 Verifier checks passed, including all 14 tests.
 
 ## Blocked
 

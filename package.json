@@ -3,10 +3,17 @@
   "version": "0.1.0",
   "description": "Check hiking trail conditions from GPX tracks and a conditions feed",
   "type": "module",
-  "bin": { "trailcheck": "bin/trailcheck.js" },
-  "scripts": {
-    "test": "node --test"
+  "bin": {
+    "trailcheck": "bin/trailcheck.js"
   },
-  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "lead": "node scripts/lead.mjs",
+    "verify": "node scripts/verify.mjs",
+    "test:harness": "node --test checks/workflow.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "license": "MIT"
 }

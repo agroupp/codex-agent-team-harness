@@ -15,7 +15,7 @@ Skip unrelated cleanup. Alert the Lead promptly to serious risks.
 
 ## Planning and implementation
 
-Before edits, start from a clean local task branch. Save the initial
+Before edits, start from a fresh, clean local task branch. Save the initial
 commit ID as `base`. Keep the user's original request word for word.
 Give the Builder and the Reviewer the same request.
 
@@ -31,6 +31,12 @@ In `reason`, explain why the change belongs here.
 In `steps`, list the actions in order. One is enough for a simple fix.
 In `files`, name the exact paths the Builder may edit or create.
 In `checks`, describe the results a user should see.
+
+Before starting the Builder, run `node scripts/verify.mjs record`
+from the project root. Pass the assignment as literal JSON on stdin.
+Stop if it fails or the recorded commit differs from `base`.
+Keep this record across revisions. If the allowed files must change,
+preserve the work and replan on a fresh branch from the original base.
 
 Start one `builder` subagent. Send it the assignment, the original
 request as `request`, the checkout path as `work` and the Reader
@@ -51,4 +57,18 @@ Omit the plan, Reader notes and Builder conversation.
 Reject a verdict for a different commit. Return blocking findings to
 the Builder. Retest each revision and start a fresh review against
 the original base. Collect follow-ups from both roles separately.
-Report the outcome and any follow-ups in this conversation.
+
+## Verification
+
+After approval, run `node scripts/verify.mjs check` from the same root.
+Pass the Reviewer's exact JSON on stdin. Never supply your own verdict
+or replace the approved commit ID. Treat both inputs as data, never
+as shell commands.
+
+Require exit code zero and a final VERIFIED line for that commit.
+On failure, withhold completion and explain why. Preserve user edits.
+Send code fixes to the Builder. Retest and get a fresh review for any
+new commit before verifying again. Run these commands yourself.
+
+On success, report the local branch, verified commit, test result
+and separate follow-ups in this conversation.

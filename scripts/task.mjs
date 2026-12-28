@@ -29,7 +29,7 @@ function start() {
   const baseline = runTests(work);
   requireThat(baseline.passed, "Baseline failed in " + work + "\n" + baseline.log);
   clean(work, base);
-  const state = { base, head: base, phase: "investigate", rounds: [], attempts: 0 };
+  const state = { base, head: base, phase: "plan-investigation", rounds: [], attempts: 0 };
   writeFileSync(join(task, "state.json"), JSON.stringify(state));
   return { id, work, request, phase: state.phase };
 }
@@ -47,6 +47,7 @@ function advance(action, id) {
     save("state", state);
     return { id, phase, ...payload };
   };
+  const briefBuilder = () => next("build", { work, ...state.contract, rounds, feedback: state.feedback });
   requireThat(phase !== "verified", "Already verified");
   clean(root, base);
   requireThat(!git(work, "branch", "--show-current") && git(work, "rev-parse", "HEAD") === head,
@@ -54,24 +55,39 @@ function advance(action, id) {
   if (phase !== "build") clean(work, head);
   if (contract) requireThat(request === contract.request, "Request changed");
 
-  if (action === "findings" && ["investigate", "plan"].includes(phase)) {
-    const answers = json();
+  // The Lead records questions before asking Readers. No edit list yet.
+  if (action === "questions" && ["plan-investigation", "plan-implementation"].includes(phase)) {
+    const questions = json();
     requireThat(rounds.length < project.maxRounds, "Investigation limit reached");
-    requireThat(Array.isArray(answers) && answers.length && answers.length <= project.maxReaders &&
-      answers.every(a => text(a.question) && text(a.answer) && list(a.evidence) &&
-        a.evidence.length && list(a.gaps)), "Expected Reader findings with evidence");
-    rounds.push(answers);
-    return next("plan", { work, request, rounds });
+    requireThat(list(questions) && questions.length && questions.length <= project.maxReaders &&
+      new Set(questions.map(q => q.trim())).size === questions.length, "Expected distinct investigation questions");
+    state.questions = questions;
+    save("investigation-" + (rounds.length + 1), { questions });
+    return next("investigate", { work, request, questions });
   }
 
-  if (action === "assign" && phase === "plan") {
-    const { files, checks, reason } = json();
+  if (action === "findings" && phase === "investigate") {
+    const answers = json();
+    const { questions } = state;
+    requireThat(Array.isArray(answers) && answers.length === questions.length &&
+      answers.every(a => text(a.question) && text(a.answer) && list(a.evidence) &&
+        a.evidence.length && list(a.gaps)), "Expected Reader findings with evidence for each question");
+    const byQuestion = new Map(answers.map(a => [a.question, a]));
+    requireThat(questions.every(q => byQuestion.has(q)), "Reader findings do not match the investigation plan");
+    rounds.push(questions.map(q => byQuestion.get(q)));
+    delete state.questions;
+    return next("plan-implementation", { work, request, rounds });
+  }
+
+  if (action === "assign" && phase === "plan-implementation") {
+    const { steps, files, checks, reason } = json();
+    requireThat(list(steps) && steps.length, "Expected an ordered implementation plan");
     requireThat(list(files) && list(checks) && checks.length && text(reason), "Incomplete assignment");
     validateScope(files);
     if (head !== base) checkDiff(work, base, files);
-    state.contract = { request, files, checks, reason };
+    state.contract = { request, steps, files, checks, reason };
     save("assignment-" + rounds.length, state.contract);
-    return next("build", { work, ...state.contract, rounds, feedback: state.feedback });
+    return briefBuilder();
   }
 
   if (["candidate", "rescope"].includes(action) && phase === "build") {
@@ -82,14 +98,15 @@ function advance(action, id) {
     const staged = git(work, "diff", "--cached", "--name-only", "-z");
     if (staged) {
       checkDiff(work, base, contract.files);
-      git(work, "commit", "-qm", id + ": " + contract.reason.split("\n")[0].slice(0, 100));
+      // Do not put the Lead's rationale in the history presented for review.
+      git(work, "commit", "-qm", id + ": revision " + state.attempts);
       state.head = git(work, "rev-parse", "HEAD");
       checkDiff(work, base, contract.files);
     }
     if (action === "rescope") {
       requireThat(state.attempts < project.maxBuilds, "Build limit reached");
       state.feedback = [reason];
-      return next("investigate", { work, request, reason });
+      return next("plan-investigation", { work, request, reason });
     }
     requireThat(staged, "Empty patch");
     const tests = runTests(work);
@@ -97,8 +114,9 @@ function advance(action, id) {
     if (!tests.passed) {
       requireThat(state.attempts < project.maxBuilds, "Build limit reached\n" + tests.log);
       state.feedback = [tests.log];
-      return next("build", { work, ...contract, feedback: state.feedback });
+      return briefBuilder();
     }
+    // Review the result independently. Only expose the request, constraints and evidence.
     return next("review", { work, request, files: contract.files, checks: contract.checks,
       base, commit: state.head, tests: tests.log });
   }
@@ -110,7 +128,7 @@ function advance(action, id) {
     if (review.verdict === "changes_requested" && review.findings.length) {
       requireThat(state.attempts < project.maxBuilds, "Build limit reached");
       state.feedback = review.findings;
-      return next("build", { work, ...contract, feedback: state.feedback });
+      return briefBuilder();
     }
     requireThat(review.verdict === "approve" && !review.findings.length, "Invalid verdict");
     save("review", { base, contract, review });

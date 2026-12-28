@@ -14,17 +14,29 @@ Use a local Codex client with [project instructions](https://learn.chatgpt.com/d
 
 The hiking app already reads rainfall. In the sample storm, Pine Traverse is open, Ridge Loop is steep and River Path is open. The first two are dirt trails. Both should close with the reason `31 mm of rain in 24 hours`. The paved path should stay open. An explicit park closure must keep its reason, even during a storm.
 
-[App alone](https://github.com/agroupp/codex-agent-team-harness/tree/65803bd47a4067647d929bf1c230421c8e6c5856) · [First Lead instructions](https://github.com/agroupp/codex-agent-team-harness/tree/adb25b66244cebdf00577387a3433652cfcd1564) · [Reference solution](https://github.com/agroupp/codex-agent-team-harness/commit/b0ab068e213c80849d82a726df6d99fbe84c4a78)
+[App alone](https://github.com/agroupp/codex-agent-team-harness/tree/65803bd47a4067647d929bf1c230421c8e6c5856) · [First Lead instructions](https://github.com/agroupp/codex-agent-team-harness/tree/f46675bc5628a72eeef2ea0d2c6e23d803ff7e79) · [Reference solution](https://github.com/agroupp/codex-agent-team-harness/commit/b0ab068e213c80849d82a726df6d99fbe84c4a78)
 
 The reference patch predates this workflow. A fresh run may produce a different solution.
 
-## How it works
+## What the Lead plans
 
-1. The main conversation follows [AGENTS.md](AGENTS.md) and [the workflow](team/workflow.md). It records the request and gives Readers questions about the code.
-2. [Readers](.codex/agents/reader.toml) investigate independently. The Lead uses their evidence to choose the editable files and acceptance checks.
-3. One [Builder](.codex/agents/builder.toml) implements the change and tests in a separate local worktree. A scope change requires another investigation. Failed checks go back to the Builder.
-4. A fresh [Reviewer](.codex/agents/reviewer.toml) compares the commit to the original request. A rejected patch needs another build and review.
-5. The [Verifier](scripts/verify.mjs) checks the commit ID, scope, working tree and tests. The Lead reports the resulting local branch and commit. The original checkout stays in place. Nothing gets merged or published.
+The Lead follows [AGENTS.md](AGENTS.md) and [the workflow](team/workflow.md). It saves the original request and makes two decisions. Here is one possible run.
+
+**Investigation plan.** The Lead records questions before delegating them to [Readers](.codex/agents/reader.toml). How do we identify a dirt trail? Where does the rainfall come from? Which rule decides what the hiker sees? Each reply must include evidence. Both inputs already reach [the function that decides the status](src/cli.js#L15-L18).
+
+**Implementation plan.** The Lead can now give one [Builder](.codex/agents/builder.toml) a short sequence of steps.
+
+1. Add regression tests for the 25 mm threshold and the bridge warning.
+2. Check rainfall after park closures and before steepness.
+3. Exercise the storm report and check that the paved trail stays open.
+
+The Builder gets the original request, plan, Reader findings, allowed files and acceptance checks. A simple fix may need only one action. If a dependency invalidates the plan, the Lead investigates the gap and revises the assignment. Each investigation and assignment stays in the local task record.
+
+## How the change is checked
+
+The Builder works in an isolated checkout. Failed checks go back to the Builder. A fresh [Reviewer](.codex/agents/reviewer.toml) receives the request, expected outcomes, scope, revisions and test results. The Lead keeps its plan out of this handoff so the Reviewer can challenge the approach. A rejected patch needs another build and review.
+
+The [Verifier](scripts/verify.mjs) checks the commit ID, scope, working tree and tests. The Lead reports the resulting local branch and commit. The original checkout stays in place. Nothing gets merged or published.
 
 The [task helper](scripts/task.mjs) records each stage and performs local Git operations. It never prompts a person or launches a model. The [project settings](team/project.mjs) define the test command, eligible paths and retry limits. The checkout under `.harness/` is removed on success and retained on failure. The local task record under the Git directory contains the request and handoffs. Keep secrets out of requests.
 

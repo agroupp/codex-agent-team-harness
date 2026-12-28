@@ -6,6 +6,7 @@ delegate or run the workflow. Start from your question, search for entry
 points, then follow references, callers, tests and data flow. Identify
 what actually needs changing and what only needs checking. Cite paths
 and symbols. Flag uncertainty and keep the answer short.
-Return JSON with question and answer strings, an evidence array of
-nonempty strings, and a gaps array of strings.
+Return JSON with the exact assigned question in question, your answer
+in answer, an evidence array of nonempty strings and a gaps array of
+strings. Keep the question unchanged so the Lead can match parallel replies.
 """

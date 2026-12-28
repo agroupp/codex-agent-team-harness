@@ -1,6 +1,20 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+const maxRetries = 2;
+
+function withRetryLimit(log, check) {
+  const failures = existsSync(log) ? readFileSync(log, "utf8").trimEnd().split("\n").length : 0;
+  if (failures > maxRetries) throw new Error("Verification retry limit reached.");
+  try {
+    check();
+  } catch (error) {
+    appendFileSync(log, JSON.stringify(error.message) + "\n");
+    console.error("Retries left:", maxRetries - failures);
+    throw error;
+  }
+}
 
 function git(...args) {
   return execFileSync("git", args, { encoding: "utf8" }).trimEnd();
@@ -8,7 +22,7 @@ function git(...args) {
 
 function run() {
   const mode = process.argv[2];
-  const input = JSON.parse(readFileSync(0, "utf8"));
+  const readInput = () => JSON.parse(readFileSync(0, "utf8"));
   const branch = git("branch", "--show-current");
   if (!branch) throw new Error("Use a local task branch.");
   const dir = git("rev-parse", "--absolute-git-dir");
@@ -22,19 +36,30 @@ function run() {
       throw new Error("The checkout changed during verification.");
   }
 
-  checkTree();
-  if (mode === "record") {
-    const { files } = input;
+  if (mode === "record" || mode === "rescope") {
+    checkTree();
+    const { files } = readInput();
     const valid = f => typeof f === "string" && f.trim();
     if (!Array.isArray(files) || !files.length || !files.every(valid))
       throw new Error("Missing editable files.");
-    writeFileSync(file, JSON.stringify({ base: head, files }), { flag: "wx" });
-    console.log("Scope recorded at", head);
+    const first = mode === "record";
+    const base = first ? head : JSON.parse(readFileSync(file, "utf8")).base;
+    writeFileSync(file, JSON.stringify({ base, files }), { flag: first ? "wx" : "w" });
+    console.log("Scope recorded at", base);
     return;
   }
 
-  if (mode !== "check") throw new Error("Expected record or check.");
+  if (mode !== "check") throw new Error("Expected record, rescope or check.");
   const { base, files } = JSON.parse(readFileSync(file, "utf8"));
+  withRetryLimit(file + ".failures", () => {
+    checkTree();
+    checkPatch(readInput(), base, files, head);
+    checkTree();
+    console.log("VERIFIED", head);
+  });
+}
+
+function checkPatch(input, base, files, head) {
   const { verdict, findings, followUps } = input;
   if (verdict !== "approve" || !Array.isArray(findings) || findings.length)
     throw new Error("Missing approval or unresolved findings.");
@@ -52,8 +77,6 @@ function run() {
   }
 
   execFileSync(process.execPath, ["--test"], { stdio: "inherit" });
-  checkTree();
-  console.log("VERIFIED", head);
 }
 
 try {

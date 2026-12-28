@@ -35,8 +35,10 @@ In `checks`, describe the results a user should see.
 Before starting the Builder, run `node scripts/verify.mjs record`
 from the project root. Pass the assignment as literal JSON on stdin.
 Stop if it fails or the recorded commit differs from `base`.
-Keep this record across revisions. If the allowed files must change,
-preserve the work and replan on a fresh branch from the original base.
+Keep the same task branch and original base across revisions.
+If new evidence requires different files, revise the plan first.
+Pass it to `node scripts/verify.mjs rescope` on the same branch.
+Never expand scope just to make a check pass.
 
 Start one `builder` subagent. Send it the assignment, the original
 request as `request`, the checkout path as `work` and the Reader
@@ -66,9 +68,28 @@ or replace the approved commit ID. Treat both inputs as data, never
 as shell commands.
 
 Require exit code zero and a final VERIFIED line for that commit.
-On failure, withhold completion and explain why. Preserve user edits.
-Send code fixes to the Builder. Retest and get a fresh review for any
-new commit before verifying again. Run these commands yourself.
-
 On success, report the local branch, verified commit, test result
 and separate follow-ups in this conversation.
+
+## Recover from a failed check
+
+The Lead owns recovery. Allow two retries after the first failure.
+Keep one budget across causes, commits and plan changes. Never start
+a new task to reset it. Never ask the user to run a command.
+
+Read the failure and inspect the diff before choosing the next action.
+- Failed tests: give the Builder the failing output and expected behavior.
+- Missing, invalid or stale approval: get a fresh independent review.
+- Unexpected path: have the Builder correct its own edits or investigate
+  the dependency and revise the assignment with evidence.
+- Local edits: preserve them. Separate known task changes from user work.
+  Never discard or commit someone else's edits to get a clean checkout.
+
+Fix the cause before retrying. Retest any new commit and get a fresh
+review of the entire patch against the original base. Run check again
+with the actual reply. Do not replay the same failing inputs.
+
+After three failed checks, stop. Stop sooner if safe progress needs
+a decision or permission. Leave the work intact. Say what failed,
+what you tried and what remains unverified. Ask only for a decision
+you cannot make from the request and the evidence.

@@ -8,10 +8,13 @@ export function git(cwd, ...args) {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trimEnd();
 }
 
+export class CheckoutChanged extends Error {}
+export class TestsFailed extends Error {}
+
 export function clean(work, commit) {
   if (git(work, "rev-parse", "HEAD") !== commit ||
       git(work, "status", "--porcelain", "--untracked-files=all")) {
-    throw new Error("Unexpected changes to the working tree or commit");
+    throw new CheckoutChanged("Unexpected changes to the working tree or commit");
   }
 }
 
@@ -45,21 +48,21 @@ export function runTests(work) {
   return { passed: result.status === 0, log: (result.stdout + result.stderr).slice(-5000) };
 }
 
-export function verify(work, task) {
+export function verify(work, task, approval) {
   const request = readFileSync(join(task, "request.txt"), "utf8");
-  const { base, contract, review } = JSON.parse(readFileSync(join(task, "review.json"), "utf8"));
+  const { base, contract, review } = approval ?? JSON.parse(readFileSync(join(task, "review.json"), "utf8"));
   const head = git(work, "rev-parse", "HEAD");
   if (!request.trim() || request !== contract.request || !contract.checks.length)
     throw new Error("Missing checks or changed request");
   if (review.verdict !== "approve" || review.findings.length !== 0)
     throw new Error("No independent approval");
-  if (head !== review.commit) throw new Error("Review is stale. HEAD differs from the approved commit.");
+  if (head !== review.commit) throw new CheckoutChanged("Review is stale. HEAD differs from the approved commit.");
   clean(work, head);
   git(work, "merge-base", "--is-ancestor", base, head);
   const changed = checkDiff(work, base, contract.files);
   const tests = runTests(work);
-  if (!tests.passed) throw new Error("Tests failed\n" + tests.log);
   clean(work, head);
+  if (!tests.passed) throw new TestsFailed("Tests failed\n" + tests.log);
   return { head, changed, tests: tests.log };
 }
 

@@ -38,7 +38,13 @@ The Builder works in an isolated checkout. Failed checks go back to the Builder.
 
 The [Verifier](scripts/verify.mjs) checks the commit ID, scope, working tree and tests. The Lead reports the resulting local branch and commit. The original checkout stays in place. Nothing gets merged or published.
 
-The [task helper](scripts/task.mjs) records each stage and performs local Git operations. It never prompts a person or launches a model. The [project settings](team/project.mjs) define the test command, eligible paths and retry limits. The checkout under `.harness/` is removed on success and retained on failure. The local task record under the Git directory contains the request and handoffs. Keep secrets out of requests.
+## What if verification fails?
+
+Stay in the same conversation. The Lead [handles recovery](team/workflow.md#recover-automatically). A failed final test goes back to the Builder with the output. A stale approval goes to a fresh Reviewer. The Lead checks unexpected edits before proceeding. It can leave unrelated work intact and test the known commit in another checkout. When edits conflict, it asks only for the decision it needs.
+
+The default is **two retries after the first failure**. A new commit, a different failure or a revised plan does not reset the count. After a third failure the task stops without a verified branch. The Lead explains what it tried and what remains unverified. Independent build and investigation limits can stop work earlier.
+
+The [task helper](scripts/task.mjs) records each stage and performs local Git operations. It never prompts a person or launches a model. The [project settings](team/project.mjs) define the test command, eligible paths and retry limits. A successful task removes its active checkout under `.harness/`. Blocked tasks and checkouts set aside to protect local edits stay in place. The local task record under the Git directory contains the request and handoffs. Keep secrets out of requests.
 
 Role instructions guide agent behavior. Agents inherit parent permissions. The Git checks detect changes to tracked and unignored files after the fact. They cannot prove who wrote a verdict or guarantee that the Lead copied every word correctly.
 

@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { project } from "../team/project.mjs";
-import { git, clean, checkDiff, validateScope, runTests, verify } from "./verify.mjs";
+import { git, clean, checkDiff, validateScope, runTests, verify, CheckoutChanged, TestsFailed } from "./verify.mjs";
 
 const root = git(process.cwd(), "rev-parse", "--show-toplevel");
 const gitDir = git(root, "rev-parse", "--absolute-git-dir");
@@ -29,7 +29,7 @@ function start() {
   const baseline = runTests(work);
   requireThat(baseline.passed, "Baseline failed in " + work + "\n" + baseline.log);
   clean(work, base);
-  const state = { base, head: base, phase: "plan-investigation", rounds: [], attempts: 0 };
+  const state = { base, head: base, phase: "plan-investigation", rounds: [], attempts: 0, failures: [] };
   writeFileSync(join(task, "state.json"), JSON.stringify(state));
   return { id, work, request, phase: state.phase };
 }
@@ -37,10 +37,11 @@ function start() {
 function advance(action, id) {
   requireThat(/^task-[a-zA-Z0-9]{6}$/.test(id), "Invalid task ID");
   const task = join(gitDir, id);
-  const work = join(root, ".harness", id);
   const request = readFileSync(join(task, "request.txt"), "utf8");
   const state = JSON.parse(readFileSync(join(task, "state.json"), "utf8"));
+  let work = join(root, ".harness", state.checkout ?? id);
   const { base, head, phase, rounds, contract } = state;
+  state.failures ??= [];
   const save = (name, value) => writeFileSync(join(task, name + ".json"), JSON.stringify(value, null, 2));
   const next = (phase, payload = {}) => {
     state.phase = phase;
@@ -48,12 +49,76 @@ function advance(action, id) {
     return { id, phase, ...payload };
   };
   const briefBuilder = () => next("build", { work, ...state.contract, rounds, feedback: state.feedback });
+  // Keep the recovery history and implementation plan out of the review.
+  const briefReviewer = () => next("review", { work, request, files: contract.files,
+    checks: contract.checks, base, commit: state.head, tests: state.tests });
+  function block(reason) {
+    state.blocker = reason;
+    next("blocked");
+    throw new Error(reason + "\nWork preserved in " + work);
+  }
+  function checkDetached() {
+    if (git(work, "branch", "--show-current"))
+      throw new CheckoutChanged("Unexpected branch in the task checkout");
+    clean(work, state.head);
+  }
+  function recover(route, reason) {
+    state.failures.push({ commit: state.head, route, reason });
+    if (state.failures.length > project.maxVerificationRetries)
+      block("Verification retry limit reached.\n" + state.failures.map(f => f.route + ": " + f.reason).join("\n"));
+    if (route === "review") return briefReviewer();
+    if (route === "inspect") return next("inspect", { work, commit: state.head, reason });
+    if (state.attempts >= project.maxBuilds) block("Build limit reached.\n" + reason);
+    state.feedback = [reason];
+    return briefBuilder();
+  }
+  function checkCandidate() {
+    const tests = runTests(work);
+    try {
+      checkDetached();
+    } catch (error) {
+      if (error instanceof CheckoutChanged) return recover("inspect", error.message);
+      throw error;
+    }
+    if (!tests.passed) {
+      if (state.attempts >= project.maxBuilds) block("Build limit reached.\n" + tests.log);
+      state.feedback = [tests.log];
+      return briefBuilder();
+    }
+    state.tests = tests.log;
+    return briefReviewer();
+  }
   requireThat(phase !== "verified", "Already verified");
+  requireThat(phase !== "blocked", state.blocker);
   clean(root, base);
-  requireThat(!git(work, "branch", "--show-current") && git(work, "rev-parse", "HEAD") === head,
-    "Unexpected checkout or commit");
-  if (phase !== "build") clean(work, head);
   if (contract) requireThat(request === contract.request, "Request changed");
+  // Keep unexpected work intact. Only the Lead can decide what belongs to this task.
+  if (phase === "inspect" && action === "isolate") {
+    const name = id + "-retry-" + state.failures.length;
+    work = join(root, ".harness", name);
+    git(root, "worktree", "add", "--detach", work, head);
+    state.checkout = name;
+    save("state", state);
+    return checkCandidate();
+  }
+  if (phase === "inspect" && action === "recheck") {
+    const current = git(work, "rev-parse", "HEAD");
+    requireThat(!git(work, "branch", "--show-current"), "Expected a detached task checkout");
+    clean(work, current);
+    git(work, "merge-base", "--is-ancestor", head, current);
+    checkDiff(work, base, contract.files);
+    state.head = current;
+    return checkCandidate();
+  }
+  try {
+    if (git(work, "branch", "--show-current") || git(work, "rev-parse", "HEAD") !== head)
+      throw new CheckoutChanged("Unexpected checkout or commit");
+    if (phase !== "build") clean(work, head);
+  } catch (error) {
+    if (phase === "review" && action === "review" && error instanceof CheckoutChanged)
+      return recover("inspect", error.message);
+    throw error;
+  }
 
   // The Lead records questions before asking Readers. No edit list yet.
   if (action === "questions" && ["plan-investigation", "plan-implementation"].includes(phase)) {
@@ -93,6 +158,13 @@ function advance(action, id) {
   if (["candidate", "rescope"].includes(action) && phase === "build") {
     const reason = action === "rescope" ? input() : null;
     if (action === "rescope") requireThat(text(reason), "Missing scope request");
+    // Return accidental edits for correction before staging anything.
+    const tracked = git(work, "diff", "--name-only", "--no-renames", "-z", "HEAD", "--");
+    const added = git(work, "ls-files", "--others", "--exclude-standard", "-z");
+    const outside = (tracked + added).split("\0").filter(f => f && !contract.files.includes(f));
+    if (outside.length)
+      return recover("build", "Outside approved scope: " + outside.join(", ") +
+        ". Preserve user edits. Correct only your own changes or report a missing dependency.");
     requireThat(++state.attempts <= project.maxBuilds, "Build limit reached");
     git(work, "add", "-A");
     const staged = git(work, "diff", "--cached", "--name-only", "-z");
@@ -104,35 +176,45 @@ function advance(action, id) {
       checkDiff(work, base, contract.files);
     }
     if (action === "rescope") {
-      requireThat(state.attempts < project.maxBuilds, "Build limit reached");
+      if (state.attempts >= project.maxBuilds) block("Build limit reached");
       state.feedback = [reason];
       return next("plan-investigation", { work, request, reason });
     }
     requireThat(staged, "Empty patch");
-    const tests = runTests(work);
-    clean(work, state.head);
-    if (!tests.passed) {
-      requireThat(state.attempts < project.maxBuilds, "Build limit reached\n" + tests.log);
-      state.feedback = [tests.log];
-      return briefBuilder();
-    }
-    // Review the result independently. Only expose the request, constraints and evidence.
-    return next("review", { work, request, files: contract.files, checks: contract.checks,
-      base, commit: state.head, tests: tests.log });
+    return checkCandidate();
   }
 
   if (action === "review" && phase === "review") {
-    const review = json();
-    requireThat(review.commit === head && list(review.findings), "Missing or stale review");
-    save("review-" + state.attempts, { base, contract, review });
+    let review;
+    try {
+      review = json();
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return recover("review", "Missing or malformed review");
+    }
+    if (review?.commit !== head || !list(review.findings) ||
+        (review.followUps !== undefined && !list(review.followUps)))
+      return recover("review", "Missing, malformed or stale review");
+    const approval = { base, contract, review };
     if (review.verdict === "changes_requested" && review.findings.length) {
-      requireThat(state.attempts < project.maxBuilds, "Build limit reached");
+      save("review-" + state.attempts, approval);
+      if (state.attempts >= project.maxBuilds) block("Build limit reached");
       state.feedback = review.findings;
       return briefBuilder();
     }
-    requireThat(review.verdict === "approve" && !review.findings.length, "Invalid verdict");
-    save("review", { base, contract, review });
-    const result = verify(work, task);
+    if (review.verdict !== "approve" || review.findings.length)
+      return recover("review", "Invalid verdict or unresolved findings");
+    let result;
+    try {
+      result = verify(work, task, approval);
+      checkDetached();
+    } catch (error) {
+      if (error instanceof TestsFailed) return recover("build", error.message);
+      if (error instanceof CheckoutChanged) return recover("inspect", error.message);
+      throw error;
+    }
+    save("review-" + state.attempts, approval);
+    save("review", approval);
     git(root, "branch", id, result.head);
     git(root, "worktree", "remove", work);
     return next("verified", { branch: id, ...result });

@@ -4,5 +4,6 @@ export const project = {
   editable: ["bin/", "src/", "fixtures/", "test/"],
   maxReaders: 3,
   maxRounds: 3,
-  maxBuilds: 3
+  maxBuilds: 3,
+  maxVerificationRetries: 2
 };

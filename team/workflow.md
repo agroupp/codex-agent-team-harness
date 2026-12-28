@@ -58,15 +58,44 @@ Builder identifies a problem that calls for another investigation.
 
 ## Review independently and verify
 
-On `review`, spawn a fresh `reviewer` without inherited conversation. Pass only
-the JSON returned by the candidate command. Leave out the implementation plan,
-rationale, Reader findings and Builder conversation. Send the actual JSON
-verdict to `node scripts/task.mjs review ID`. On `build`, return to the Builder
-with the feedback. Each revision needs a new review.
+On every `review` response, spawn a fresh `reviewer` without inherited
+conversation. Pass only the returned review payload. Leave out the plan,
+rationale, Reader findings, recovery history and Builder conversation.
+Send the actual verdict to `node scripts/task.mjs review ID` on stdin.
+Never fill in or replace the commit ID. A valid rejection goes back to the
+Builder. Approval runs the Verifier.
 
-Approval runs the Verifier. Only `verified` means success. Report the change,
-tests, commit and local branch to the user. Never merge, deploy or push.
+## Recover automatically
 
-Stop on a nonzero exit. Keep the checkout for inspection. Report any inability
-to provide independent review. Never invent evidence or ask the user to handle
-routine handoffs.
+Read the returned phase and continue in the same task. Do not wait for the
+user to relay information between agents. Never rerun a failed check unchanged.
+
+- `build` after a test failure means give the Builder the failure output,
+  original checks and assignment. For an unexpected path, inspect the diff
+  first. Have the Builder correct only its own accidental edits. If the path
+  is necessary, preserve others' work, have the Builder undo its premature
+  edit and use the rescope workflow with new evidence. Never widen the list
+  just to pass. Run candidate again on the corrected patch.
+- `review` after a missing, malformed or stale reply means obtain a fresh
+  independent review. The helper issues a new review payload. It never turns
+  a failed reply into approval. Every revision gets tests and review of the
+  entire change from the original base.
+- `inspect` means compare the checkout with the returned commit. Inspect
+  staged, unstaged and untracked changes. If a clean descendant is known
+  task work, run `node scripts/task.mjs recheck ID`. It checks ancestry and
+  scope before testing. If unrelated work appeared, keep it intact and run
+  `node scripts/task.mjs isolate ID` to test the last known candidate in a
+  separate checkout. Use the returned path from then on. Both routes require
+  another independent review. Never reset, discard, stage or adopt someone
+  else's changes. If overlapping edits require a product decision, pause and
+  ask that one question.
+- `verified` means report the change, tests, commit, local branch and any
+  separate follow-ups. Mention retained checkouts. Never merge, deploy or push.
+
+The helper records recovery failures across commands, revisions and causes.
+The first failure allows two retries by default. A third failure blocks
+the task. The build and investigation limits apply independently and may
+stop it sooner. A nonzero exit is a hard stop, including missing permissions
+or invalid task state. Keep the work intact, summarize failed checks and
+remedies, identify what is still unverified and explain the next decision.
+Do not create a new task to bypass a limit or claim a successful result.

@@ -30,5 +30,16 @@ a script, format a contract, choose files or relay results.
 
 Only the Builder edits the app. Work in the isolated checkout returned by
 the task helper. Keep the starting checkout untouched. Do not push or merge.
-Only report success after the Verifier passes. If delegation or a required
-permission is unavailable, report the blocker. Never invent a seat's result.
+
+## Recovery belongs to the Lead
+
+Follow the helper's next phase automatically. A failed check is yours to
+diagnose. Route fixes to the Builder, approvals to a fresh Reviewer and
+unexpected edits to inspection. Preserve user work. Retest each new commit
+and review the full diff against the original base. Never reuse a verdict.
+
+Allow at most two verification retries after the first failure. Keep the
+same task ID, even when the cause changes. Never restart to reset a limit.
+Only `verified` means success. If blocked, explain what failed, what you
+tried and what remains unverified. Ask only for a missing decision or
+permission. Never invent evidence or ask the user to run the workflow.

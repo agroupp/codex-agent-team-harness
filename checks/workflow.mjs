@@ -13,7 +13,7 @@ const questions = answers.map(a => a.question);
 const plan = { steps: ["Uppercase the label before display"], files: ["src/label.js"],
   checks: ["Print HELLO"], reason: "The display layer owns label formatting" };
 
-function scenario(t) {
+function scenario(t, extraTest = "") {
   const root = mkdtempSync(join(tmpdir(), "seats-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const f of ["scripts", "team", ".gitignore", "package.json"])
@@ -21,6 +21,7 @@ function scenario(t) {
   for (const f of ["src", "test"]) mkdirSync(join(root, f));
   writeFileSync(join(root, "src/label.js"), 'export const label = "hello";\n');
   writeFileSync(join(root, "test/label.test.js"), 'import { label } from "../src/label.js";\nif (!label) throw Error("empty label");\n');
+  if (extraTest) writeFileSync(join(root, "test/extra.test.js"), extraTest);
   const g = (...args) => git(root, ...args);
   g("init", "-q", "-b", "main");
   g("config", "user.name", "Harness Test");
@@ -170,22 +171,31 @@ test("review rejection requires a new commit and approval", t => {
   assert.deepEqual(fix.rounds, [answers]);
   edit("HELLO");
   const again = run("candidate");
-  assert.throws(() => approve(commit), /stale/);
+  assert.deepEqual(approve(commit), again);
   assert.equal(approve(again.commit).phase, "verified");
 });
-test("reject out-of-scope changes", t => {
-  const { prepare, run, edit } = scenario(t);
-  prepare();
-  edit("other", "src/other.js");
-  assert.throws(() => run("candidate"), /Outside approved scope/);
-});
-test("reject missing commit or invalid verdict", t => {
+test("return out-of-scope edits for correction before staging", t => {
   const { prepare, run, edit, approve } = scenario(t);
   prepare();
   edit("HELLO");
-  const { commit } = run("candidate");
-  assert.throws(() => approve(undefined), /Missing/);
-  assert.throws(() => run("review", { commit, verdict: "maybe", findings: [] }), /Invalid verdict/);
+  edit("other", "src/other.js");
+  const fix = run("candidate");
+  assert.equal(fix.phase, "build");
+  assert.match(fix.feedback[0], /Outside approved scope: src\/other.js/);
+  assert.deepEqual(fix.files, plan.files);
+  assert.equal(git(fix.work, "diff", "--cached", "--name-only"), "");
+  rmSync(join(fix.work, "src/other.js"));
+  assert.equal(approve(run("candidate").commit).phase, "verified");
+});
+test("missing and invalid replies request independent reviews, even on the last retry", t => {
+  const { prepare, run, edit, approve, record } = scenario(t);
+  prepare();
+  edit("HELLO");
+  const review = run("candidate");
+  assert.deepEqual(approve(undefined), review);
+  assert.deepEqual(run("review", { commit: review.commit, verdict: "maybe", findings: [] }), review);
+  assert.equal(approve(review.commit).phase, "verified");
+  assert.equal(record("state").failures.length, 2);
 });
 test("bound repeated rejections", t => {
   const { prepare, run, edit } = scenario(t);
@@ -210,4 +220,121 @@ test("reject blank requests", t => {
 test("allow exact paths only", () => {
   for (const file of ["src/../README.md", "src/", "src/*", "scripts/team.mjs", "/src/a.js"])
     assert.throws(() => validateScope([file]));
+});
+
+const failFinal = `
+  import { existsSync } from "node:fs";
+  import { label } from "../src/label.js";
+  if (existsSync("../final-check") && label !== "HELLO") throw Error("wrong final label");
+`;
+
+test("a failing final test returns to the Builder before a fresh review", t => {
+  const { prepare, edit, run, record, approve } = scenario(t, failFinal);
+  prepare();
+  edit("Hello");
+  const first = run("candidate");
+  writeFileSync(join(first.work, "..", "final-check"), "ready");
+  const fix = approve(first.commit);
+  assert.equal(fix.phase, "build");
+  assert.match(fix.feedback[0], /wrong final label/);
+  assert.equal(fix.request, request);
+  assert.throws(() => record("review"), /ENOENT/);
+  assert.throws(() => approve(first.commit), /Cannot run/);
+  edit("HELLO");
+  const second = run("candidate");
+  assert.equal(second.phase, "review");
+  assert.equal(second.base, first.base);
+  assert.notEqual(second.commit, first.commit);
+  assert.deepEqual(Object.keys(second), Object.keys(first));
+  assert.deepEqual(approve(first.commit), second);
+  assert.equal(approve(second.commit).phase, "verified");
+  assert.deepEqual(record("state").failures.map(f => f.route), ["build", "review"]);
+  assert.equal(record("review").review.commit, second.commit);
+});
+
+test("three failures across causes and revisions permanently stop that task", t => {
+  const { prepare, edit, run, record, approve, g } = scenario(t, failFinal);
+  prepare();
+  edit("Hello");
+  const first = run("candidate");
+  assert.deepEqual(run("review", "bad json"), first);
+  writeFileSync(join(first.work, "..", "final-check"), "ready");
+  assert.equal(approve(first.commit).phase, "build");
+  edit("HELLO");
+  const second = run("candidate");
+  assert.throws(() => approve(first.commit), /Verification retry limit/);
+  assert.throws(() => approve(second.commit), /Verification retry limit/);
+  assert.equal(record("state").phase, "blocked");
+  assert.deepEqual(record("state").failures.map(f => f.route), ["review", "build", "review"]);
+  assert.equal(g("branch", "--list", first.id), "");
+  assert.equal(git(second.work, "rev-parse", "HEAD"), second.commit);
+  assert.throws(() => record("review"), /ENOENT/);
+});
+
+test("preserve uncommitted work and review the known candidate in isolation", t => {
+  const { prepare, edit, run, approve, record } = scenario(t);
+  prepare();
+  edit("HELLO");
+  const first = run("candidate");
+  edit("user edit");
+  const inspect = approve(first.commit);
+  assert.equal(inspect.phase, "inspect");
+  assert.throws(() => run("recheck"), /Unexpected changes/);
+  const again = run("isolate");
+  assert.notEqual(again.work, first.work);
+  assert.equal(again.commit, first.commit);
+  assert.equal(again.phase, "review");
+  assert.equal(approve(again.commit).phase, "verified");
+  assert.match(readFileSync(join(first.work, "src/label.js"), "utf8"), /user edit/);
+  assert.equal(record("state").failures.length, 1);
+});
+
+test("a subsequent scoped commit needs new tests and review against the original base", t => {
+  const { prepare, edit, run, approve } = scenario(t);
+  prepare();
+  edit("HELLO");
+  const first = run("candidate");
+  edit("HELLO!");
+  git(first.work, "commit", "-qam", "Known task revision");
+  assert.equal(approve(first.commit).phase, "inspect");
+  const fresh = run("recheck");
+  assert.equal(fresh.phase, "review");
+  assert.notEqual(fresh.commit, first.commit);
+  assert.equal(fresh.base, first.base);
+  assert.deepEqual(approve(first.commit), fresh);
+  assert.equal(approve(fresh.commit).phase, "verified");
+});
+
+test("a new commit outside scope cannot be accepted by rechecking", t => {
+  const { prepare, edit, run, approve } = scenario(t);
+  prepare();
+  edit("HELLO");
+  const original = run("candidate");
+  edit("separate", "src/other.js");
+  git(original.work, "add", "src/other.js");
+  git(original.work, "commit", "-qm", "Unrelated edit");
+  assert.equal(approve(original.commit).phase, "inspect");
+  assert.throws(() => run("recheck"), /Outside approved scope/);
+  const fresh = run("isolate");
+  assert.equal(fresh.commit, original.commit);
+  assert.equal(approve(fresh.commit).phase, "verified");
+  assert.match(readFileSync(join(original.work, "src/other.js"), "utf8"), /separate/);
+});
+
+test("a file written by the final test is preserved before any cleanup", t => {
+  const { prepare, edit, run, approve } = scenario(t, `
+    import { existsSync, writeFileSync } from "node:fs";
+    if (existsSync("../final-check")) writeFileSync("unexpected.txt", "keep this");
+  `);
+  prepare();
+  edit("HELLO");
+  const first = run("candidate");
+  const signal = join(first.work, "..", "final-check");
+  writeFileSync(signal, "ready");
+  assert.equal(approve(first.commit).phase, "inspect");
+  rmSync(signal);
+  const fresh = run("isolate");
+  assert.equal(fresh.phase, "review");
+  assert.equal(approve(fresh.commit).phase, "verified");
+  assert.equal(readFileSync(join(first.work, "unexpected.txt"), "utf8"), "keep this");
 });

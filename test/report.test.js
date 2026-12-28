@@ -21,7 +21,7 @@ test("dirt stays open just below 25 mm of rain", () => {
     { status: "open", note: "" });
 });
 
-for (const rain24hMm of [26, 31]) {
+for (const rain24hMm of [25, 26, 31]) {
   test(`dirt closes at ${rain24hMm} mm of rain in 24 hours`, () => {
     assert.deepEqual(assess({ surface: "dirt" }, flat, { rain24hMm }),
       { status: "closed", note: `${rain24hMm} mm of rain in 24 hours` });

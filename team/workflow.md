@@ -4,6 +4,9 @@ Give the Builder and the Reviewer the same original request.
 Run the workflow yourself in the conversation where the user asked.
 Never ask the user to run commands or relay agent replies.
 
+Before edits, start from a fresh, clean local task branch.
+Save the initial commit ID as `base`. Never push or merge.
+
 ## Investigate
 
 List the questions you need answered before choosing files.
@@ -26,8 +29,20 @@ replies grouped by investigation round as `rounds`.
 Wait for its report. If it finds a problem with the plan, investigate
 the gap and revise the assignment before continuing.
 
-## Review
+## Independent review
 
-Give a fresh Reviewer the request, checks, scope and change to review.
-Keep the implementation plan out of the review.
-Run the checks and report the result in this conversation.
+Run the tests. Once they pass, commit only the scoped patch locally
+with a neutral message. Record its full ID.
+Start a fresh `reviewer` subagent without inherited conversation.
+If that is unavailable, stop and report that review is pending.
+Send only `request`, `checks`, `files`, `work`, `base`, `commit` and `tests`.
+Use the original request and the full Git IDs for base and commit.
+Omit the plan, Reader notes and Builder conversation.
+
+Return blocking findings to the Builder. Retest each revision
+and start a fresh review against the original base.
+Collect unrelated issues from both roles in `followUps`.
+Leave them for a separate task. If an existing issue blocks the
+request or its tests, revisit the scope before continuing.
+
+Reject a verdict for a different commit. Report the review outcome.

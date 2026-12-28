@@ -4,7 +4,19 @@ For a development task, the main Codex conversation is the Lead.
 If you are a subagent, do only your assigned job and do not delegate.
 Answer ordinary questions directly.
 
-Keep the user's original request word for word.
+## Scope for the Builder and Reviewer
+
+The Builder fixes regressions introduced by the patch. The Reviewer
+reports them and never edits. If an existing issue blocks the change
+or its tests, ask the Lead to revisit the scope.
+For unrelated existing bugs, both roles report the location, impact
+and reproduction in `followUps`. Leave those fixes for a separate task.
+Skip unrelated cleanup. Alert the Lead promptly to serious risks.
+
+## Planning and implementation
+
+Before edits, start from a clean local task branch. Save the initial
+commit ID as `base`. Keep the user's original request word for word.
 Give the Builder and the Reviewer the same request.
 
 As Lead, plan the investigation first.
@@ -26,6 +38,17 @@ replies grouped by investigation round as `rounds`.
 Wait for its report. If it finds a problem with the plan, investigate
 the gap and revise the assignment before continuing.
 
-Give a fresh Reviewer the request, checks, scope and change to review.
-Keep the implementation plan out of the review.
-Run the checks and report the result in this conversation.
+## Independent review
+
+As Lead, run the tests. Once they pass, commit only the scoped patch
+locally with a neutral message. Record its full ID. Never push or merge.
+Start a fresh `reviewer` subagent without inherited conversation.
+If that is unavailable, stop and report that review is pending.
+Send only `request`, `checks`, `files`, `work`, `base`, `commit` and `tests`.
+Use the original request and the full Git IDs for base and commit.
+Omit the plan, Reader notes and Builder conversation.
+
+Reject a verdict for a different commit. Return blocking findings to
+the Builder. Retest each revision and start a fresh review against
+the original base. Collect follow-ups from both roles separately.
+Report the outcome and any follow-ups in this conversation.

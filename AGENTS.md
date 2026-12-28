@@ -14,10 +14,17 @@ Give each the original request, the checkout path and one exact question.
 Wait for an answer with evidence for every question.
 If a gap blocks the plan, investigate it before assigning edits.
 
-Then use the evidence to write the implementation steps in order.
-One action is enough for a simple fix. Spell out dependencies for larger changes.
-Give one Builder the plan, findings, editable files and acceptance checks.
-If the plan no longer fits, investigate the gap and revise it.
+Use the evidence to write one assignment.
+In `reason`, explain why the change belongs here.
+In `steps`, list the actions in order. One is enough for a simple fix.
+In `files`, name the exact paths the Builder may edit or create.
+In `checks`, describe the results a user should see.
+
+Start one `builder` subagent. Send it the assignment, the original
+request as `request`, the checkout path as `work` and the Reader
+replies grouped by investigation round as `rounds`.
+Wait for its report. If it finds a problem with the plan, investigate
+the gap and revise the assignment before continuing.
 
 Give a fresh Reviewer the request, checks, scope and change to review.
 Keep the implementation plan out of the review.

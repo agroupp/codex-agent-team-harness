@@ -14,9 +14,23 @@ Use a local Codex client with [project instructions](https://learn.chatgpt.com/d
 
 The hiking app already reads rainfall. In the sample storm, Pine Traverse is open, Ridge Loop is steep and River Path is open. The first two are dirt trails. Both should close with the reason `31 mm of rain in 24 hours`. The paved path should stay open. An explicit park closure must keep its reason, even during a storm.
 
-[App alone](https://github.com/agroupp/codex-agent-team-harness/tree/65803bd47a4067647d929bf1c230421c8e6c5856) · [First Lead instructions](https://github.com/agroupp/codex-agent-team-harness/tree/f46675bc5628a72eeef2ea0d2c6e23d803ff7e79) · [Reference solution](https://github.com/agroupp/codex-agent-team-harness/commit/b0ab068e213c80849d82a726df6d99fbe84c4a78)
+[App alone](https://github.com/agroupp/codex-agent-team-harness/tree/65803bd47a4067647d929bf1c230421c8e6c5856) · [Step 1](https://github.com/agroupp/codex-agent-team-harness/tree/guide/step-1) · [Step 2](https://github.com/agroupp/codex-agent-team-harness/tree/guide/step-2) · [Step 3](https://github.com/agroupp/codex-agent-team-harness/tree/guide/step-3) · [Step 4](https://github.com/agroupp/codex-agent-team-harness/tree/guide/step-4) · [Step 5](https://github.com/agroupp/codex-agent-team-harness/tree/guide/step-5) · [Reference solution](https://github.com/agroupp/codex-agent-team-harness/commit/b0ab068e213c80849d82a726df6d99fbe84c4a78)
 
 The reference patch predates this workflow. A fresh run may produce a different solution.
+
+## Where to change the harness
+
+[AGENTS.md](AGENTS.md) tells Codex when to act as the Lead and which instructions to read. It stays the same throughout the guide.
+
+| To change | Edit |
+| --- | --- |
+| Planning, delegation and review | [team/workflow.md](team/workflow.md) |
+| How the Lead responds to failed checks | [team/recovery.md](team/recovery.md) |
+| Test command, editable directories and limits | [team/project.mjs](team/project.mjs) |
+| A single role | [Reader](.codex/agents/reader.toml), [Builder](.codex/agents/builder.toml) or [Reviewer](.codex/agents/reviewer.toml) |
+| The checks themselves | [scripts/verify.mjs](scripts/verify.mjs) |
+
+The guide builds a small standalone Verifier. On this branch [scripts/task.mjs](scripts/task.mjs) also manages task records, isolated Git checkouts and handoffs. The Lead runs it automatically.
 
 ## What the Lead plans
 
@@ -40,9 +54,9 @@ The [Verifier](scripts/verify.mjs) checks the commit ID, scope, working tree and
 
 ## What if verification fails?
 
-Stay in the same conversation. The Lead [handles recovery](team/workflow.md#recover-automatically). A failed final test goes back to the Builder with the output. A stale approval goes to a fresh Reviewer. The Lead checks unexpected edits before proceeding. It can leave unrelated work intact and test the known commit in another checkout. When edits conflict, it asks only for the decision it needs.
+Stay in the same conversation. The Lead [handles recovery](team/recovery.md). A failed final test goes back to the Builder with the output. A stale approval goes to a fresh Reviewer. The Lead checks unexpected edits before proceeding. It can leave unrelated work intact and test the known commit in another checkout. When edits conflict, it asks only for the decision it needs.
 
-The default is **two retries after the first failure**. A new commit, a different failure or a revised plan does not reset the count. After a third failure the task stops without a verified branch. The Lead explains what it tried and what remains unverified. Independent build and investigation limits can stop work earlier.
+The [project setting](team/project.mjs) `maxVerificationRetries` controls how many retries follow the first failure. A new commit, a different failure or a revised plan does not reset the count. Once the retries are exhausted the task stops without a verified branch. The Lead explains what it tried and what remains unverified. Independent build and investigation limits can stop work earlier.
 
 The [task helper](scripts/task.mjs) records each stage and performs local Git operations. It never prompts a person or launches a model. The [project settings](team/project.mjs) define the test command, eligible paths and retry limits. A successful task removes its active checkout under `.harness/`. Blocked tasks and checkouts set aside to protect local edits stay in place. The local task record under the Git directory contains the request and handoffs. Keep secrets out of requests.
 

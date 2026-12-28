@@ -8,7 +8,9 @@ calls a model or prompts the user.
 Send inputs literally via standard input, for example with a quoted here-document
 whose delimiter does not appear in the data. Never evaluate user or agent text
 as a command. Replace ID with the task ID returned by start. Give each agent
-the absolute work path. Follow the limits in `team/project.mjs`.
+the absolute work path. Read `team/project.mjs` for limits and commands.
+Only the Builder edits the app. Keep all work in the isolated checkout.
+Never launch another Codex CLI, push, merge or deploy. Never invent results.
 
 ## Capture the request
 
@@ -18,7 +20,7 @@ Check the saved wording. The helper checks the baseline in an isolated checkout.
 ## Plan the investigation
 
 1. Identify what you must learn about the behavior, inputs, dependencies and
-   existing tests. Before delegating, send a JSON array of one to three distinct
+   existing tests. Before delegating, send a JSON array of up to `project.maxReaders` distinct
    questions to `node scripts/task.mjs questions ID`. Leave the edit list open.
 2. In parallel, give each `reader` the original request and one recorded question
    verbatim. Ask for evidence about the behavior and gaps. Wait for all replies.
@@ -52,50 +54,25 @@ plan or needs a new file, send the explanation as plain text to
 `node scripts/task.mjs rescope ID`. Plan a new investigation, then issue a revised
 assignment using all relevant evidence. Earlier plans remain in the task record.
 
-Otherwise run `node scripts/task.mjs candidate ID`. On `build`, send the returned
-assignment and feedback back to the Builder. The same plan applies unless the
-Builder identifies a problem that calls for another investigation.
+Otherwise run `node scripts/task.mjs candidate ID`. If it returns feedback,
+read `team/recovery.md` before delegating the next action.
 
 ## Review independently and verify
 
 On every `review` response, spawn a fresh `reviewer` without inherited
-conversation. Pass only the returned review payload. Leave out the plan,
+conversation. If unavailable, stop and report that review is pending.
+Pass only the returned review payload. Leave out the plan,
 rationale, Reader findings, recovery history and Builder conversation.
 Send the actual verdict to `node scripts/task.mjs review ID` on stdin.
 Never fill in or replace the commit ID. A valid rejection goes back to the
 Builder. Approval runs the Verifier.
 
-## Recover automatically
+## Follow the result
 
-Read the returned phase and continue in the same task. Do not wait for the
-user to relay information between agents. Never rerun a failed check unchanged.
+If a check fails, review returns another `review` or `build`, or the helper
+requests `inspect`, read and follow `team/recovery.md` before continuing.
+Stop on a nonzero helper exit. Preserve the work and report the blocker.
+Keep unrelated issues in `followUps` separate from blocking findings.
 
-- `build` after a test failure means give the Builder the failure output,
-  original checks and assignment. For an unexpected path, inspect the diff
-  first. Have the Builder correct only its own accidental edits. If the path
-  is necessary, preserve others' work, have the Builder undo its premature
-  edit and use the rescope workflow with new evidence. Never widen the list
-  just to pass. Run candidate again on the corrected patch.
-- `review` after a missing, malformed or stale reply means obtain a fresh
-  independent review. The helper issues a new review payload. It never turns
-  a failed reply into approval. Every revision gets tests and review of the
-  entire change from the original base.
-- `inspect` means compare the checkout with the returned commit. Inspect
-  staged, unstaged and untracked changes. If a clean descendant is known
-  task work, run `node scripts/task.mjs recheck ID`. It checks ancestry and
-  scope before testing. If unrelated work appeared, keep it intact and run
-  `node scripts/task.mjs isolate ID` to test the last known candidate in a
-  separate checkout. Use the returned path from then on. Both routes require
-  another independent review. Never reset, discard, stage or adopt someone
-  else's changes. If overlapping edits require a product decision, pause and
-  ask that one question.
-- `verified` means report the change, tests, commit, local branch and any
-  separate follow-ups. Mention retained checkouts. Never merge, deploy or push.
-
-The helper records recovery failures across commands, revisions and causes.
-The first failure allows two retries by default. A third failure blocks
-the task. The build and investigation limits apply independently and may
-stop it sooner. A nonzero exit is a hard stop, including missing permissions
-or invalid task state. Keep the work intact, summarize failed checks and
-remedies, identify what is still unverified and explain the next decision.
-Do not create a new task to bypass a limit or claim a successful result.
+Only `verified` means success. Report the change, tests, commit, local
+branch and follow-ups. Mention retained checkouts. Stay in the original chat.

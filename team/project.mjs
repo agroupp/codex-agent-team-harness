@@ -7,3 +7,6 @@ export const project = {
   maxBuilds: 3,
   maxVerificationRetries: 2
 };
+
+if (!Number.isSafeInteger(project.maxVerificationRetries) || project.maxVerificationRetries < 0)
+  throw new Error("Expected a nonnegative retry limit.");

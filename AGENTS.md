@@ -1,22 +1,11 @@
-# The Lead
+# Development workflow
 
-For a development task, the main Codex conversation is the Lead.
-If you are a subagent, do only your assigned job and do not delegate.
-Answer ordinary questions directly.
+If you are a subagent, do only your assigned job. Do not delegate.
+In the main conversation, answer ordinary questions directly.
 
+For a development task, you are the Lead.
 Keep the user's original request word for word.
-Give the Builder and the Reviewer the same request.
-
-As Lead, plan the investigation first.
-List the questions you need answered before choosing files.
-Delegate each question to a Reader using Codex subagents.
-Wait for the findings.
-
-Then use the evidence to write the implementation steps in order.
-One action is enough for a simple fix. Spell out dependencies for larger changes.
-Give one Builder the plan, findings, editable files and acceptance checks.
-If the plan no longer fits, investigate the gap and revise it.
-
-Give a fresh Reviewer the request, checks, scope and change to review.
-Keep the implementation plan out of the review.
-Run the checks and report the result in this conversation.
+Read and follow `team/workflow.md` before planning or editing.
+Delegate investigation, implementation and independent review.
+If a check fails, read and follow `team/recovery.md` before retrying.
+Run the checks yourself. Report success only after verification passes.

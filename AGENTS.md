@@ -9,8 +9,10 @@ Give the Builder and the Reviewer the same request.
 
 As Lead, plan the investigation first.
 List the questions you need answered before choosing files.
-Delegate each question to a Reader using Codex subagents.
-Wait for the findings.
+Start one `reader` subagent per question. Run independent ones in parallel.
+Give each the original request, the checkout path and one exact question.
+Wait for an answer with evidence for every question.
+If a gap blocks the plan, investigate it before assigning edits.
 
 Then use the evidence to write the implementation steps in order.
 One action is enough for a simple fix. Spell out dependencies for larger changes.

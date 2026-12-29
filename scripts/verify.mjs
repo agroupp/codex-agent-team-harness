@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join, posix } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { project } from "../team/project.mjs";
 
@@ -18,21 +18,16 @@ export function clean(work, commit) {
   }
 }
 
-export function validateScope(files) {
-  if (!files.length || files.some(path =>
-    !project.editable.some(root => path.startsWith(root)) ||
-    path !== posix.normalize(path) || /[\\*?[\]\0\r\n]/.test(path) ||
-    path.endsWith("/") || path.split("/").includes(".git"))) {
-    throw new Error("Expected exact paths within editable project directories");
-  }
+// Only call this with repository-relative paths supplied by Git.
+export function outsideProject(paths) {
+  return paths.filter(path => !project.editable.some(root => path.startsWith(root)));
 }
 
-export function checkDiff(work, base, files) {
-  validateScope(files);
+export function checkDiff(work, base) {
   const changed = git(work, "diff", "--cached", "--no-renames", "--name-only", "-z", base)
     .split("\0").filter(Boolean);
-  const outside = changed.filter(path => !files.includes(path));
-  if (outside.length) throw new Error("Outside approved scope: " + outside.join(", "));
+  const outside = outsideProject(changed);
+  if (outside.length) throw new Error("Outside project policy: " + outside.join(", "));
   if (!changed.length) throw new Error("Empty patch");
   return changed;
 }
@@ -59,7 +54,7 @@ export function verify(work, task, approval) {
   if (head !== review.commit) throw new CheckoutChanged("Review is stale. HEAD differs from the approved commit.");
   clean(work, head);
   git(work, "merge-base", "--is-ancestor", base, head);
-  const changed = checkDiff(work, base, contract.files);
+  const changed = checkDiff(work, base);
   const tests = runTests(work);
   clean(work, head);
   if (!tests.passed) throw new TestsFailed("Tests failed\n" + tests.log);

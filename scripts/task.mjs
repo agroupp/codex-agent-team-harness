@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { project } from "../team/project.mjs";
-import { git, clean, checkDiff, validateScope, runTests, verify, CheckoutChanged, TestsFailed } from "./verify.mjs";
+import { git, clean, checkDiff, outsideProject, runTests, verify, CheckoutChanged, TestsFailed } from "./verify.mjs";
 
 const root = git(process.cwd(), "rev-parse", "--show-toplevel");
 const gitDir = git(root, "rev-parse", "--absolute-git-dir");
@@ -50,7 +50,7 @@ function advance(action, id) {
   };
   const briefBuilder = () => next("build", { work, ...state.contract, rounds, feedback: state.feedback });
   // Keep the recovery history and implementation plan out of the review.
-  const briefReviewer = () => next("review", { work, request, files: contract.files,
+  const briefReviewer = () => next("review", { work, request, changed: checkDiff(work, base),
     checks: contract.checks, base, commit: state.head, tests: state.tests });
   function block(reason) {
     state.blocker = reason;
@@ -106,7 +106,7 @@ function advance(action, id) {
     requireThat(!git(work, "branch", "--show-current"), "Expected a detached task checkout");
     clean(work, current);
     git(work, "merge-base", "--is-ancestor", head, current);
-    checkDiff(work, base, contract.files);
+    checkDiff(work, base);
     state.head = current;
     return checkCandidate();
   }
@@ -120,7 +120,7 @@ function advance(action, id) {
     throw error;
   }
 
-  // The Lead records questions before asking Readers. No edit list yet.
+  // Record questions before asking Readers.
   if (action === "questions" && ["plan-investigation", "plan-implementation"].includes(phase)) {
     const questions = json();
     requireThat(rounds.length < project.maxRounds, "Investigation limit reached");
@@ -145,12 +145,11 @@ function advance(action, id) {
   }
 
   if (action === "assign" && phase === "plan-implementation") {
-    const { steps, files, checks, reason } = json();
+    const { steps, checks, reason } = json();
     requireThat(list(steps) && steps.length, "Expected an ordered implementation plan");
-    requireThat(list(files) && list(checks) && checks.length && text(reason), "Incomplete assignment");
-    validateScope(files);
-    if (head !== base) checkDiff(work, base, files);
-    state.contract = { request, steps, files, checks, reason };
+    requireThat(list(checks) && checks.length && text(reason), "Incomplete assignment");
+    if (head !== base) checkDiff(work, base);
+    state.contract = { request, steps, checks, reason };
     save("assignment-" + rounds.length, state.contract);
     return briefBuilder();
   }
@@ -161,19 +160,19 @@ function advance(action, id) {
     // Return accidental edits for correction before staging anything.
     const tracked = git(work, "diff", "--name-only", "--no-renames", "-z", "HEAD", "--");
     const added = git(work, "ls-files", "--others", "--exclude-standard", "-z");
-    const outside = (tracked + added).split("\0").filter(f => f && !contract.files.includes(f));
+    const outside = outsideProject((tracked + added).split("\0").filter(Boolean));
     if (outside.length)
-      return recover("build", "Outside approved scope: " + outside.join(", ") +
+      return recover("build", "Outside project policy: " + outside.join(", ") +
         ". Preserve user edits. Correct only your own changes or report a missing dependency.");
     requireThat(++state.attempts <= project.maxBuilds, "Build limit reached");
     git(work, "add", "-A");
     const staged = git(work, "diff", "--cached", "--name-only", "-z");
     if (staged) {
-      checkDiff(work, base, contract.files);
+      checkDiff(work, base);
       // Do not put the Lead's rationale in the history presented for review.
       git(work, "commit", "-qm", id + ": revision " + state.attempts);
       state.head = git(work, "rev-parse", "HEAD");
-      checkDiff(work, base, contract.files);
+      checkDiff(work, base);
     }
     if (action === "rescope") {
       if (state.attempts >= project.maxBuilds) block("Build limit reached");

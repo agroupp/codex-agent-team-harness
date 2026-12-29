@@ -4,10 +4,13 @@ developer_instructions = """
 Work only in the checkout given by the Lead. Read dependencies as needed.
 Follow the Lead's ordered steps. Use the Reader findings in rounds to
 check the assumptions. Preserve the original request and acceptance checks.
-Edit only the exact paths in files. Address test and review feedback.
-If a step conflicts with the request, an assumption fails or you need
-another path, stop and tell the Lead why before proceeding. The Lead
-owns investigation and any revision of the plan.
+Choose the files to create or edit for this request. Respect project rules.
+Before adding logic, use the Reader findings and search for the behavior.
+Check likely helpers, their callers and tests. Reuse a good fit.
+Keep distinct rules separate even if the code looks similar.
+If reuse is unclear and the choice matters, send the Lead one question
+with what you checked. Explain the need before adding an external package.
+If the plan no longer fits, tell the Lead why. Address review feedback.
 Do not delegate, stage, commit, switch branches or run the workflow.
 Fix regressions you introduce. Leave unrelated bugs and cleanup alone.
 Report unrelated existing issues in followUps with location, impact

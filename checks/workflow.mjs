@@ -5,12 +5,12 @@ import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } f
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { git, validateScope } from "../scripts/verify.mjs";
+import { git, outsideProject } from "../scripts/verify.mjs";
 
 const request = "  Use uppercase labels.\nKeep the customer's spelling.  ";
 const answers = [{ question: "Who prints labels?", answer: "label()", evidence: ["src/label.js:1"], gaps: [] }];
 const questions = answers.map(a => a.question);
-const plan = { steps: ["Uppercase the label before display"], files: ["src/label.js"],
+const plan = { steps: ["Uppercase the label before display"],
   checks: ["Print HELLO"], reason: "The display layer owns label formatting" };
 
 function scenario(t, extraTest = "") {
@@ -48,7 +48,9 @@ function scenario(t, extraTest = "") {
     const assignment = run("assign", plan);
     assert.equal(assignment.request, request);
     assert.deepEqual(assignment.steps, plan.steps);
+    assert(!("files" in assignment));
     assert.deepEqual(assignment.rounds, [answers]);
+    return assignment;
   }
   function edit(value, path = "src/label.js") {
     writeFileSync(join(work, path), "export const label = " + JSON.stringify(value) + ";\n");
@@ -68,7 +70,8 @@ test("original request survives discovery, review and verification", t => {
   assert.equal(review.request, request);
   assert.deepEqual(review.checks, plan.checks);
   assert.deepEqual(Object.keys(review).sort(),
-    ["base", "checks", "commit", "files", "id", "phase", "request", "tests", "work"]);
+    ["base", "changed", "checks", "commit", "id", "phase", "request", "tests", "work"]);
+  assert.deepEqual(review.changed, ["src/label.js"]);
   assert(!JSON.stringify(review).includes(plan.steps[0]));
   assert(!git(review.work, "log", "-1", "--format=%B").includes(plan.reason));
   const out = approve(review.commit);
@@ -94,7 +97,7 @@ test("do not assign before discovery", t => {
 test("the Lead must plan distinct questions and collect matching evidence in any reply order", t => {
   const { run, record } = scenario(t);
   run("start", request);
-  for (const invalid of [[], ["   "], [...questions, ...questions], { files: plan.files }, ["a", "b", "c", "d"]])
+  for (const invalid of [[], ["   "], [...questions, ...questions], { steps: plan.steps }, ["a", "b", "c", "d"]])
     assert.throws(() => run("questions", invalid), /distinct investigation questions/);
   const extra = { question: "Where does the text originate?", answer: "The caller", evidence: ["src/label.js:1"], gaps: [] };
   const both = [...questions, extra.question];
@@ -130,18 +133,18 @@ test("a follow-up investigation supersedes a pending implementation decision", t
   run("findings", [{ ...answers[0], question: followUp }]);
   assert.equal(run("assign", plan).rounds.length, 2);
 });
-test("scope change requires new evidence", t => {
+test("a changed assumption requires new evidence", t => {
   const { prepare, run, edit, approve, record } = scenario(t);
   prepare();
   edit("HELLO");
-  assert.equal(run("rescope", "Need the test file").phase, "plan-investigation");
+  assert.equal(run("rescope", "Existing tests only check for nonempty output").phase, "plan-investigation");
   assert.throws(() => run("assign", plan), /Cannot run/);
   assert.throws(() => run("findings", answers), /Cannot run/);
   const question = "Which test exercises the formatter?";
   run("questions", [question]);
   run("findings", [{ question, answer: "Label test", evidence: ["test/label.test.js:1"], gaps: [] }]);
   const steps = [...plan.steps, "Check the result in the label test"];
-  const revised = run("assign", { ...plan, steps, files: [...plan.files, "test/label.test.js"] });
+  const revised = run("assign", { ...plan, steps });
   assert.deepEqual(revised.steps, steps);
   assert.deepEqual(record("assignment-1").steps, plan.steps);
   assert.deepEqual(record("assignment-2").steps, steps);
@@ -174,17 +177,17 @@ test("review rejection requires a new commit and approval", t => {
   assert.deepEqual(approve(commit), again);
   assert.equal(approve(again.commit).phase, "verified");
 });
-test("return out-of-scope edits for correction before staging", t => {
+test("return edits outside project policy before staging", t => {
   const { prepare, run, edit, approve } = scenario(t);
   prepare();
   edit("HELLO");
-  edit("other", "src/other.js");
+  edit("other", "scripts/other.js");
   const fix = run("candidate");
   assert.equal(fix.phase, "build");
-  assert.match(fix.feedback[0], /Outside approved scope: src\/other.js/);
-  assert.deepEqual(fix.files, plan.files);
+  assert.match(fix.feedback[0], /Outside project policy: scripts\/other.js/);
+  assert(!('files' in fix));
   assert.equal(git(fix.work, "diff", "--cached", "--name-only"), "");
-  rmSync(join(fix.work, "src/other.js"));
+  rmSync(join(fix.work, "scripts/other.js"));
   assert.equal(approve(run("candidate").commit).phase, "verified");
 });
 test("missing and invalid replies request independent reviews, even on the last retry", t => {
@@ -217,9 +220,36 @@ test("reject blank requests", t => {
   const { run } = scenario(t);
   assert.throws(() => run("start", "  "), /Empty request/);
 });
-test("allow exact paths only", () => {
-  for (const file of ["src/../README.md", "src/", "src/*", "scripts/team.mjs", "/src/a.js"])
-    assert.throws(() => validateScope([file]));
+test("directory policy permits new modules and rejects protected paths", () => {
+  assert.deepEqual(outsideProject(["src/route/[id].js", "test/a.js", "bin/cli", "fixtures/data",
+    "src-backup/file.js", "scripts/task.mjs", "AGENTS.md"]),
+    ["src-backup/file.js", "scripts/task.mjs", "AGENTS.md"]);
+});
+
+test("new files need no replan and the Reviewer can reject a copied rule", t => {
+  const { prepare, run, record, approve } = scenario(t);
+  const { work: taskDir } = prepare();
+  const write = (path, source) => writeFileSync(join(taskDir, path), source);
+  write("src/label.js", 'export const upper = value => value.toUpperCase();\nexport const label = upper("hello");\n');
+  write("src/display.js", 'export const display = value => value.toUpperCase();\n');
+  write("test/display.test.js", 'import { display } from "../src/display.js";\nif (display("hello") !== "HELLO") throw Error("wrong case");\n');
+  const first = run("candidate");
+  assert.deepEqual(first.changed, ["src/display.js", "src/label.js", "test/display.test.js"]);
+  assert.equal(first.phase, "review");
+  const finding = "src/display.js repeats upper in src/label.js. Use one casing rule so outputs stay consistent.";
+  const fix = run("review", {commit: first.commit, verdict: "changes_requested", findings: [finding]});
+  assert.equal(fix.phase, "build");
+  assert.deepEqual(fix.feedback, [finding]);
+  write("src/display.js", 'export { upper as display } from "./label.js";\n');
+  const revised = run("candidate");
+  assert.notEqual(revised.commit, first.commit);
+  assert.equal(revised.base, first.base);
+  assert.deepEqual(revised.changed, first.changed);
+  assert.equal(record("state").rounds.length, 1);
+  assert.equal(record("state").failures.length, 0);
+  const done = approve(revised.commit);
+  assert.equal(done.phase, "verified");
+  assert.deepEqual(done.changed, first.changed);
 });
 
 const failFinal = `
@@ -289,7 +319,7 @@ test("preserve uncommitted work and review the known candidate in isolation", t 
   assert.equal(record("state").failures.length, 1);
 });
 
-test("a subsequent scoped commit needs new tests and review against the original base", t => {
+test("a subsequent task commit needs new tests and review against the original base", t => {
   const { prepare, edit, run, approve } = scenario(t);
   prepare();
   edit("HELLO");
@@ -305,20 +335,20 @@ test("a subsequent scoped commit needs new tests and review against the original
   assert.equal(approve(fresh.commit).phase, "verified");
 });
 
-test("a new commit outside scope cannot be accepted by rechecking", t => {
+test("a new commit outside project policy cannot be accepted by rechecking", t => {
   const { prepare, edit, run, approve } = scenario(t);
   prepare();
   edit("HELLO");
   const original = run("candidate");
-  edit("separate", "src/other.js");
-  git(original.work, "add", "src/other.js");
+  edit("separate", "scripts/other.js");
+  git(original.work, "add", "scripts/other.js");
   git(original.work, "commit", "-qm", "Unrelated edit");
   assert.equal(approve(original.commit).phase, "inspect");
-  assert.throws(() => run("recheck"), /Outside approved scope/);
+  assert.throws(() => run("recheck"), /Outside project policy/);
   const fresh = run("isolate");
   assert.equal(fresh.commit, original.commit);
   assert.equal(approve(fresh.commit).phase, "verified");
-  assert.match(readFileSync(join(original.work, "src/other.js"), "utf8"), /separate/);
+  assert.match(readFileSync(join(original.work, "scripts/other.js"), "utf8"), /separate/);
 });
 
 test("a file written by the final test is preserved before any cleanup", t => {

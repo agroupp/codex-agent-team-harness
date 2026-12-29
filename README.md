@@ -44,13 +44,19 @@ The Lead follows [AGENTS.md](AGENTS.md) and [the workflow](team/workflow.md). It
 2. Check rainfall after park closures and before steepness.
 3. Exercise the storm report and check that the paved trail stays open.
 
-The Builder gets the original request, plan, Reader findings, allowed files and acceptance checks. A simple fix may need only one action. If a dependency invalidates the plan, the Lead investigates the gap and revises the assignment. Each investigation and assignment stays in the local task record.
+The Builder gets the original request, plan, Reader findings and acceptance checks. A simple fix may need only one action. If a dependency invalidates the plan, the Lead investigates the gap and revises the assignment. Each investigation and assignment stays in the local task record.
+
+## Who looks for existing code?
+
+The Builder decides which files to create or edit within project policy. Before adding logic it checks existing helpers, callers and tests. If a decision is still unclear, the Lead can give one Reader a focused question. Replan only when the answer changes the plan.
+
+For example, a CSV export can add a formatter and tests while using [`assess`](src/report.js) for trail status. Copying that decision into the formatter would leave two rules to maintain. The Reviewer checks the full diff for such duplication, cites both locations and explains the risk. Similar-looking code with independent purposes can stay separate.
 
 ## How the change is checked
 
-The Builder works in an isolated checkout. Failed checks go back to the Builder. A fresh [Reviewer](.codex/agents/reviewer.toml) receives the request, expected outcomes, scope, revisions and test results. The Lead keeps its plan out of this handoff so the Reviewer can challenge the approach. A rejected patch needs another build and review.
+The Builder works in an isolated checkout. Failed checks go back to the Builder. A fresh [Reviewer](.codex/agents/reviewer.toml) receives the request, expected outcomes, paths changed according to Git, revisions and test results. The Lead keeps its plan out of this handoff so the Reviewer can challenge the approach. A rejected patch needs another build and review.
 
-The [Verifier](scripts/verify.mjs) checks the commit ID, scope, working tree and tests. The Lead reports the resulting local branch and commit. The original checkout stays in place. Nothing gets merged or published.
+The [Verifier](scripts/verify.mjs) checks the commit ID, project directory restrictions, working tree and tests. Deciding whether each change belongs to the task requires review. The Lead reports the resulting local branch and commit. The original checkout stays in place. Nothing gets merged or published.
 
 ## What if verification fails?
 

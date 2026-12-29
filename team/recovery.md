@@ -1,24 +1,23 @@
 # When a check fails
 
-The Lead owns recovery. Preserve user edits. Read the failure and
-inspect the diff before retrying. Never repeat a failed check unchanged.
-If you cannot proceed safely, explain what remains unverified.
-Ask the user only for a decision or permission you need.
+The Lead owns recovery. Preserve user work. Inspect the failure and diff.
+Retry only after addressing the cause. Stop if you cannot make progress.
+Explain what remains unverified. Ask only for a needed decision or permission.
 
 ## Decide what to do next
 
-Use the retries left reported by the Verifier. If none remain, stop.
-Preserve the task branch and its record across fixes and replanning.
-Never start a new task to reset the limit.
+Use `maxVerificationRetries` in `team/project.mjs` for automatic recovery.
+Count retries across fixes, reviews and revisions. Respect the Verifier's
+remaining retries too. Never restart to reset the limit. Replanning alone
+costs no retry. A baseline failure is evidence, not a failed repair.
 
-- Give failing test output and expected behavior to the Builder.
-- For a missing, invalid or stale verdict, get a fresh independent review.
-- Return unrelated edits or duplicated rules to the Builder with evidence.
-  A new file alone is no reason to redo the plan.
-- Preserve unrelated local work. Never discard or commit someone else's
-  edits to get a clean checkout. Ask if the changes conflict.
+- For a defect, give the Builder the failure and expected behavior.
+- For a missing, invalid or stale verdict, obtain a fresh independent review.
+- If a service recovers, confirm it and retry the same clean commit with
+  the same approval only if requirements and code are unchanged.
+- If a dependency, permission or unrelated failure still blocks the checks,
+  preserve the work and explain the blocker. Never weaken a required check.
+- Preserve unexpected edits. Never stage, reset or discard someone else's work.
 
-Fix the cause before retrying. Retest every new commit and get a fresh
-review of the entire patch against the original base. Run `check` again
-with the actual reply. If blocked, explain the failure, what you tried
-and what remains unverified. Never ask the user to run a command.
+Retest each revision and get fresh review against the original base.
+When the budget runs out, stop and report what failed and what you tried.

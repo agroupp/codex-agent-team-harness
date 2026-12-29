@@ -14,10 +14,18 @@ If a gap blocks the plan, investigate it before assigning edits.
 
 ## Plan and build
 
-Use the evidence to write the implementation steps in order.
-Give one Builder the plan, findings and acceptance checks.
-Let the Builder choose which files to create or edit.
-If the plan no longer fits, investigate the gap and revise it.
+Use the evidence to write one assignment.
+In `reason`, explain why the change belongs here.
+In `steps`, list the actions in order. One is enough for a simple fix.
+In `checks`, describe the results a user should see.
+
+Start one `builder` subagent. Send it the assignment, the original
+request as `request`, the checkout path as `work` and the Reader
+replies grouped by investigation round as `rounds`.
+The Builder chooses files as needed within project rules.
+If the Builder cannot resolve a reuse question, send that question
+to one Reader and return the evidence. Revise the plan only if the
+findings change it. Evaluate new external dependencies before adding them.
 
 ## Review
 

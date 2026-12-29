@@ -14,4 +14,6 @@ This is a checkpoint in the hiking guide. The app still has its original eight t
 
 > Close dirt trails when at least 25 mm of rain falls in 24 hours, even if they're steep. Show how much rain fell and over what period. If the park has already closed a trail, keep its reason. Leave other surfaces alone.
 
-The Lead runs the checks and reports the local result. Keep the changes local. The [main branch](https://github.com/agroupp/codex-agent-team-harness/tree/main) includes an extra helper that manages isolated worktrees and saves handoffs.
+The Lead runs the checks and reports the local result. Step 5 and
+[main](https://github.com/agroupp/codex-agent-team-harness/tree/main) use the same harness.
+The main branch also includes the maintainer tests.

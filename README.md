@@ -2,11 +2,13 @@
 
 ## Try it in Codex
 
-Open a clean local checkout of this project in Codex. Start a new conversation at the repository root and send this message.
+Open a local checkout of this project in Codex. Start a new conversation at the repository root and send this message.
 
 > Close dirt trails when at least 25 mm of rain falls in 24 hours, even if they're steep. Show how much rain fell and over what period. If the park has already closed a trail, keep its reason. Leave other surfaces alone.
 
-That is the only request. The conversation you opened is the **Lead**. It delegates the investigation, implementation and review inside Codex, runs the checks and reports the result. There is no second app or task form. Your normal Codex permission settings still apply.
+That is the only request. The conversation you opened is the **Lead**. It investigates, delegates implementation and review, runs the checks and reports the result. There is no second app or task form. Your normal Codex permission settings still apply.
+
+Start from committed code. The Lead creates a local Git worktree on its own branch. If you need uncommitted edits in the task, tell the Lead.
 
 Use a local Codex client with [project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md), [native subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) and permission to run project checks and local Git operations. You need Git with a commit identity and Node.js 22 or later for this example. It uses no external npm packages. Review the repository before granting trust. Running a task uses model calls and executes project tests, including newly written tests.
 
@@ -30,21 +32,21 @@ The reference patch predates this workflow. A fresh run may produce a different 
 | A single role | [Reader](.codex/agents/reader.toml), [Builder](.codex/agents/builder.toml) or [Reviewer](.codex/agents/reviewer.toml) |
 | The checks themselves | [scripts/verify.mjs](scripts/verify.mjs) |
 
-The guide builds a small standalone Verifier. On this branch [scripts/task.mjs](scripts/task.mjs) also manages task records, isolated Git checkouts and handoffs. The Lead runs it automatically.
+Step 5 and main use the same instructions, role definitions and Verifier. Only the Reviewer needs to return machine-readable JSON. The Lead handles the other handoffs directly in the conversation.
 
-## What the Lead plans
+## What the Lead decides
 
-The Lead follows [AGENTS.md](AGENTS.md) and [the workflow](team/workflow.md). It saves the original request and makes two decisions. Here is one possible run.
+The Lead keeps your original request and any later clarifications. If you change the threshold to 30 mm, it updates the checks, tells the Builder and obtains fresh approval. The Verifier cannot see the chat.
 
-**Investigation plan.** The Lead records questions before delegating them to [Readers](.codex/agents/reader.toml). How do we identify a dirt trail? Where does the rainfall come from? Which rule decides what the hiker sees? Each reply must include evidence. Both inputs already reach [the function that decides the status](src/cli.js#L15-L18).
+**Does the app already do this?** The Lead demonstrates the behavior and finishes without creating a patch if the request is already satisfied. It reports any checks that it could not run.
 
-**Implementation plan.** The Lead can now give one [Builder](.codex/agents/builder.toml) a short sequence of steps.
+**What do we need to learn?** The Lead can look up a simple answer itself. For this change, [Readers](.codex/agents/reader.toml) can trace how the surface and rainfall reach [the status function](src/cli.js#L15-L18) and which warning takes priority. Independent questions can run in parallel.
 
-1. Add regression tests for the 25 mm threshold and the bridge warning.
-2. Check rainfall after park closures and before steepness.
-3. Exercise the storm report and check that the paved trail stays open.
+**What should change?** One [Builder](.codex/agents/builder.toml) gets the request, evidence, short plan and observable checks. Here is one possible plan.
 
-The Builder gets the original request, plan, Reader findings and acceptance checks. A simple fix may need only one action. If a dependency invalidates the plan, the Lead investigates the gap and revises the assignment. Each investigation and assignment stays in the local task record.
+1. Test 24.9 mm, exactly 25 mm and preservation of the bridge warning.
+2. Apply the rain rule after park closures and before steepness.
+3. Check the storm report and try different rainfall amounts on different trails.
 
 ## Who looks for existing code?
 
@@ -54,20 +56,22 @@ For example, a CSV export can add a formatter and tests while using [`assess`](s
 
 ## How the change is checked
 
-The Builder works in an isolated checkout. Failed checks go back to the Builder. A fresh [Reviewer](.codex/agents/reviewer.toml) receives the request, expected outcomes, paths changed according to Git, revisions and test results. The Lead keeps its plan out of this handoff so the Reviewer can challenge the approach. A rejected patch needs another build and review.
+The Lead measures the baseline in the task worktree. An existing failure may be exactly what you asked it to fix. The Lead can investigate and repair it. Unrelated failures stay separate and still prevent a verified result if the required suite fails.
 
-The [Verifier](scripts/verify.mjs) checks the commit ID, project directory restrictions, working tree and tests. Deciding whether each change belongs to the task requires review. The Lead reports the resulting local branch and commit. The original checkout stays in place. Nothing gets merged or published.
+The Lead inspects the diff and new files, stages only task changes and commits locally after testing. A fresh [Reviewer](.codex/agents/reviewer.toml) gets the current request, expected outcomes, working directory, starting and proposed commits and test output. The Lead keeps its plan and Builder conversation out of the review.
+
+The [Verifier](scripts/verify.mjs) records the starting commit once. After approval it checks the verdict, commit, ancestry, changed paths and clean worktree, runs the project tests and checks the worktree again. The [project settings](team/project.mjs) restrict edits to the app, tests and fixtures. The hiking app requires a successful command and at least one passing test in the TAP summary. The Reviewer still needs to check which behaviors the tests exercise.
 
 ## What if verification fails?
 
-Stay in the same conversation. The Lead [handles recovery](team/recovery.md). A failed final test goes back to the Builder with the output. A stale approval goes to a fresh Reviewer. The Lead checks unexpected edits before proceeding. It can leave unrelated work intact and test the known commit in another checkout. When edits conflict, it asks only for the decision it needs.
+Stay in the same conversation. The [recovery rules](team/recovery.md) send defects to the Builder and stale approvals to a fresh Reviewer. If a temporary dependency recovers, the Lead can retry the same approved commit when the requirements and checkout are unchanged. Replanning alone uses no retry. The default is two retries after the first failure. The Lead tracks recovery in the chat and the Verifier enforces its own ceiling on failed final checks in the task worktree. A change of commit does not reset the count.
 
-The [project setting](team/project.mjs) `maxVerificationRetries` controls how many retries follow the first failure. A new commit, a different failure or a revised plan does not reset the count. Once the retries are exhausted the task stops without a verified branch. The Lead explains what it tried and what remains unverified. Independent build and investigation limits can stop work earlier.
+After success the Lead reports the branch, commit, tests and follow-ups. It leaves blocked work available for inspection. It never merges or pushes. The instructions rely on a trusted project and a Lead that passes the actual verdict unchanged. They do not isolate agent permissions or prove authorship of a verdict.
 
-The [task helper](scripts/task.mjs) records each stage and performs local Git operations. It never prompts a person or launches a model. The [project settings](team/project.mjs) define the test command, eligible paths and retry limits. A successful task removes its active checkout under `.harness/`. Blocked tasks and checkouts set aside to protect local edits stay in place. The local task record under the Git directory contains the request and handoffs. Keep secrets out of requests.
+## Use this in another project
 
-Role instructions guide agent behavior. Agents inherit parent permissions. The Git checks detect changes to tracked and unignored files after the fact. They cannot prove who wrote a verdict or guarantee that the Lead copied every word correctly.
+Merge the instructions into the existing AGENTS.md and copy the three role definitions, team files and scripts/verify.mjs. Preserve existing rules. Set the project command, test evidence and editable paths once. Paths are relative to the project root and can name a file or directory. Ensure the checks run in a fresh worktree with its required dependencies. Compare the baseline with your usual suite and try an empty test selection. Keep Node.js 22 or newer and Git available even if the project uses another language.
 
 ## Maintainer checks
 
-The app suite is `npm test`. The workflow suite is `npm run test:harness`. It supplies simulated agent replies to real local Git repositories and exercises the happy path, retries, scope checks and stale approvals. It does not exercise a live Codex session.
+Run `npm test` for the app and `npm run test:harness` for the Verifier. The latter runs real Git commands and tests in temporary worktrees with simulated review replies. It does not exercise a live Codex session.

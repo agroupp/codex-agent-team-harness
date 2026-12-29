@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "verify": "node scripts/verify.mjs",
+    "verify": "node scripts/verify.mjs check",
     "test:harness": "node --test checks/workflow.mjs"
   },
   "engines": {

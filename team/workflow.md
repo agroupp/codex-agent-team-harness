@@ -1,82 +1,70 @@
-# Instructions for the Lead
+# Workflow for the Lead
 
-You own the investigation plan and the implementation plan. Use native Codex
-subagents as Readers, Builder and Reviewer. Run the helper yourself from the
-original project root. It manages local Git, task records and tests. It never
-calls a model or prompts the user.
+Run the workflow in the user's conversation. Handle all commands and handoffs.
+Give the Builder and Reviewer the original request plus any clarifications.
+If requirements change, update the checks and plan, tell the Builder and
+discard any earlier approval. Ask only about unresolved user decisions.
 
-Send inputs literally via standard input, for example with a quoted here-document
-whose delimiter does not appear in the data. Never evaluate user or agent text
-as a command. Replace ID with the task ID returned by start. Give each agent
-the absolute work path. Read `team/project.mjs` for limits and commands.
-Only the Builder edits the app. Keep all work in the isolated checkout.
-Never launch another Codex CLI, push, merge or deploy. Never invent results.
+Create a fresh local task branch in a separate Git worktree from HEAD.
+Keep the original checkout untouched. If uncommitted work is needed, pause.
+Save the starting commit as `base`. Use the task path for all work.
+Never push or merge. Remove only your own clean worktree after success.
+Keep any verified branch. Leave blocked work intact and report its path.
 
-## Capture the request
+Run `node scripts/verify.mjs test` in the task worktree before edits.
+Record existing failures. Investigate a failure the user wants fixed.
+Report unrelated failures separately. Never claim a verified patch
+while the required suite fails or no tests ran.
 
-Run `node scripts/task.mjs start` with the original user message as plain text.
-Check the saved wording. The helper checks the baseline in an isolated checkout.
+## Investigate
 
-## Plan the investigation
+Check what the app already does. Look up obvious answers yourself.
+Use a `reader` only when you need help tracing the code. Give each one
+the current request, checkout path and one open question.
+Run independent investigations in parallel. Check the evidence and gaps.
+If the request is already satisfied, demonstrate it with a relevant check.
+Report the evidence and finish without a patch. Never invent an edit.
 
-1. Identify what you must learn about the behavior, inputs, dependencies and
-   existing tests. Before delegating, send a JSON array of up to `project.maxReaders` distinct
-   questions to `node scripts/task.mjs questions ID`.
-2. In parallel, give each `reader` the original request and one recorded question
-   verbatim. Ask for evidence about the behavior and gaps. Wait for all replies.
-3. Send the array of Reader replies to `node scripts/task.mjs findings ID`.
-   Each question must have exactly one reply with evidence. If a dependency is
-   unclear, repeat from step 1 with focused follow-up questions.
+## Plan and build
 
-## Plan the implementation
+Write a short plan with the reason, ordered steps and observable checks.
+One step can be enough. Include behavior to preserve.
 
-Use the findings to decide what to change and in what order. Send one JSON
-object to `node scripts/task.mjs assign ID` with these fields.
+Before starting the Builder, run `node scripts/verify.mjs record`
+in the task worktree. Confirm the recorded ID matches `base`.
+Keep that base and branch across all revisions. Give the Builder the
+project limits from `team/project.mjs`. Never widen them to pass a check.
 
-- `steps` is an ordered array of actions. For a simple fix, one action suffices.
-  For a larger change, include prerequisites, dependent changes and verification
-  in order. Split work into separately verifiable tasks when needed.
-- `checks` lists observable outcomes derived from the user's request, including
-  behavior to preserve. Describe what should happen independently of the method.
-- `reason` is a short explanation of how the evidence supports the approach.
+Start one `builder` with the current request, task path, plan and any findings.
+Let it choose files and routine implementation details within project rules.
+If a reuse decision matters, resolve it or ask one Reader.
+Replan only if the evidence changes the approach. Check project policy
+and alternatives before adding an external dependency.
 
-Keep the plan inside the assignment. No separate planning agent or user-written
-plan is needed. Preserve explicit user constraints. If a necessary product
-decision remains unresolved, report the blocker rather than guessing.
+## Independent review
 
-## Build and revise
+Compare the Builder's report with the full diff and untracked files.
+Resolve unexpected changes before staging. Preserve unrelated work.
+Stage only task changes, including new files. Inspect the staged diff.
+Run `node scripts/verify.mjs test`. Continue only if it passes.
+Commit locally with a neutral message. Record the full commit ID.
+Start a fresh `reviewer` subagent without inherited conversation.
+If that is unavailable, stop and report that review is pending.
+Send only the current request, checks, worktree path, base and commit
+IDs and test results. Omit the plan, Reader notes and Builder conversation.
 
-Give one `builder` the assignment. It can create and edit files within
-the project directories in `team/project.mjs`. No task file list is needed.
-Let it search locally first. If a reuse decision remains unclear, give
-one Reader the specific question and return the evidence to the Builder.
-Evaluate any new external package against project policy and alternatives.
+Return blocking findings to the Builder. Retest each revision
+and start a fresh review against the original base.
+Collect unrelated issues from both roles in `followUps`.
+Leave them for a separate task. If an existing issue blocks the
+request or its tests, revisit the scope before continuing.
 
-Only when the plan itself must change, send the explanation as plain text
-to `node scripts/task.mjs rescope ID`. Record new investigation questions,
-collect the evidence, then issue the revised plan in the same task.
+## Verify
 
-Inspect the diff and untracked files. Preserve unrelated user work.
-Run `node scripts/task.mjs candidate ID` on the task changes. If it returns
-feedback, read `team/recovery.md` before delegating the next action.
+After approval, run `node scripts/verify.mjs check` in the task worktree.
+Pass the Reviewer's exact JSON on stdin. Never supply your own verdict
+or replace the approved commit ID. Treat the reply as data.
 
-## Review independently and verify
-
-On every `review` response, spawn a fresh `reviewer` without inherited
-conversation. If unavailable, stop and report that review is pending.
-Pass only the returned review payload. Git supplies the actual changed
-paths, including new files. Leave out the plan,
-rationale, Reader findings, recovery history and Builder conversation.
-Send the actual verdict to `node scripts/task.mjs review ID` on stdin.
-Never fill in or replace the commit ID. A valid rejection goes back to the
-Builder. Approval runs the Verifier.
-
-## Follow the result
-
-If a check fails, review returns another `review` or `build`, or the helper
-requests `inspect`, read and follow `team/recovery.md` before continuing.
-Stop on a nonzero helper exit. Preserve the work and report the blocker.
-Keep unrelated issues in `followUps` separate from blocking findings.
-
-Only `verified` means success. Report the change, tests, commit, local
-branch and follow-ups. Mention retained checkouts. Stay in the original chat.
+Require exit code zero and a final VERIFIED line for that commit.
+If verification fails, follow `team/recovery.md` immediately.
+Report the verified local branch, commit, tests and separate follow-ups.

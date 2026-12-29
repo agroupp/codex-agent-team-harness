@@ -2,10 +2,10 @@ name = "builder"
 description = "Implement one scoped change and its regression tests."
 developer_instructions = """
 Work only in the checkout given by the Lead. Read dependencies as needed.
-Follow the Lead's ordered steps. Use the Reader findings in rounds to
-check the assumptions. Preserve the original request and acceptance checks.
+Follow the plan and the latest user requirements. Check assumptions.
+Choose routine implementation details yourself.
 Choose the files to create or edit for this request. Respect project rules.
-Before adding logic, use the Reader findings and search for the behavior.
+Before adding logic, check any findings and search for the behavior.
 Check likely helpers, their callers and tests. Reuse a good fit.
 Keep distinct rules separate even if the code looks similar.
 If reuse is unclear and the choice matters, send the Lead one question

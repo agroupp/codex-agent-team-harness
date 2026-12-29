@@ -1,31 +1,23 @@
-# Recover from a failed check
+# When a check fails
 
-The Lead owns recovery. Keep the same task ID. Inspect the failure and
-the diff. Never repeat a failed check unchanged. Never ask the user to
-run a command or relay information between agents.
+The Lead owns recovery. Preserve user work. Inspect the failure and diff.
+Retry only after addressing the cause. Stop if you cannot make progress.
+Explain what remains unverified. Ask only for a needed decision or permission.
 
-- On `build`, give the Builder the assignment, original checks and the
-  failure output or blocking findings. For duplicated logic, include the
-  Reviewer's evidence. A new file alone does not require replanning.
-  For paths outside project policy, preserve user work and correct only
-  task edits. Never broaden policy to pass. Run candidate on the revision.
-- `review` after a missing, malformed or stale reply means obtain a fresh
-  independent review. The helper issues a new review payload. It never turns
-  a failed reply into approval. Every revision gets tests and review of the
-  entire change from the original base.
-- `inspect` means compare the checkout with the returned commit. Inspect
-  staged, unstaged and untracked changes. If a clean descendant is known
-  task work, run `node scripts/task.mjs recheck ID`. It checks ancestry and
-  project restrictions before testing. If unrelated work appeared, keep it intact and run
-  `node scripts/task.mjs isolate ID` to test the last known candidate in a
-  separate checkout. Use the returned path from then on. Both routes require
-  another independent review. Never reset, discard, stage or adopt someone
-  else's changes. If overlapping edits require a product decision, pause and
-  ask that one question.
+## Decide what to do next
 
-Follow the returned phase in `team/workflow.md`. The helper enforces the
-limits from `team/project.mjs`, including `maxVerificationRetries`. A new
-commit, revised assignment or different error does not reset the count.
-Never restart to bypass a limit. A nonzero helper exit is a hard stop.
-Keep the work intact. Explain what failed, what you tried and what remains
-unverified. Ask only for a decision or permission you need.
+Use `maxVerificationRetries` in `team/project.mjs` for automatic recovery.
+Count retries across fixes, reviews and revisions. Respect the Verifier's
+remaining retries too. Never restart to reset the limit. Replanning alone
+costs no retry. A baseline failure is evidence, not a failed repair.
+
+- For a defect, give the Builder the failure and expected behavior.
+- For a missing, invalid or stale verdict, obtain a fresh independent review.
+- If a service recovers, confirm it and retry the same clean commit with
+  the same approval only if requirements and code are unchanged.
+- If a dependency, permission or unrelated failure still blocks the checks,
+  preserve the work and explain the blocker. Never weaken a required check.
+- Preserve unexpected edits. Never stage, reset or discard someone else's work.
+
+Retest each revision and get fresh review against the original base.
+When the budget runs out, stop and report what failed and what you tried.

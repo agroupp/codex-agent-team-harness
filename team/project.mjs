@@ -1,12 +1,7 @@
-// Project policy. Commands are argument arrays, never text from an agent.
+// This project's test runner prints a TAP summary.
 export const project = {
-  test: ["node", "--test"],
-  editable: ["bin/", "src/", "fixtures/", "test/"],
-  maxReaders: 3,
-  maxRounds: 3,
-  maxBuilds: 3,
+  test: ["node", "--test", "--test-reporter=tap"],
+  ranTests: output => /^# pass [1-9]\d*$/m.test(output),
+  editable: ["bin", "src", "fixtures", "test"],
   maxVerificationRetries: 2
 };
-
-if (!Number.isSafeInteger(project.maxVerificationRetries) || project.maxVerificationRetries < 0)
-  throw new Error("Expected a nonnegative retry limit.");

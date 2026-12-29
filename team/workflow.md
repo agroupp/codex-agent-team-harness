@@ -1,16 +1,18 @@
 # Workflow for the Lead
 
-Give the Builder and the Reviewer the same original request.
-Run the workflow yourself in the conversation where the user asked.
-Never ask the user to run commands or relay agent replies.
+Run the workflow in the user's conversation. Handle all commands and handoffs.
+Give the Builder and Reviewer the original request plus any clarifications.
+If requirements change, update the checks and plan, tell the Builder and
+discard any earlier approval. Ask only about unresolved user decisions.
 
 ## Investigate
 
-List the questions you need answered before planning the change.
-Start one `reader` subagent per question. Run independent ones in parallel.
-Give each the original request, the checkout path and one exact question.
-Wait for an answer with evidence for every question.
-If a gap blocks the plan, investigate it before assigning edits.
+Check what the app already does. Look up obvious answers yourself.
+Use a `reader` only when you need help tracing the code. Give each one
+the current request, checkout path and one open question.
+Run independent investigations in parallel. Check the evidence and gaps.
+If the request is already satisfied, demonstrate it with a relevant check.
+Report the evidence and finish without a patch. Never invent an edit.
 
 ## Plan and build
 

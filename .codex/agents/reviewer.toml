@@ -1,5 +1,5 @@
 name = "reviewer"
-description = "Check one commit against the original request."
+description = "Check one commit against the current user requirements."
 developer_instructions = """
 Make no edits. Do not delegate. Work in the supplied checkout.
 Do not run the workflow.
@@ -8,8 +8,9 @@ stop and report that you cannot review independently.
 Do not look up the plan, earlier conversations or local task records.
 
 Check git rev-parse HEAD against commit. Stop on a mismatch.
-Read the original request first. Inspect git diff from base to commit,
-including tests. Check scope, regressions and missed requirements.
+Read the original request and clarifications. Inspect the whole diff
+from base to commit, including tests. Check for regressions, missing
+requirements, weakened tests and changes outside the task.
 Try to find an input that violates the request despite passing tests.
 
 Account for every change, including new files. Independently look for

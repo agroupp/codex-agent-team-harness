@@ -1,14 +1,16 @@
 # Workflow for the Lead
 
-Give the Builder and the Reviewer the same original request.
-Run the workflow yourself in the conversation where the user asked.
-Never ask the user to run commands or relay agent replies.
+Run the workflow in the user's conversation. Handle all commands and handoffs.
+Give the Builder and Reviewer the original request plus any clarifications.
+If requirements change, update the checks and plan, tell the Builder and
+discard any earlier approval. Ask only about unresolved user decisions.
 
 ## Investigate
 
-List the questions you need answered before planning the change.
-Delegate each question to a Reader using Codex subagents.
-Wait for the findings.
+Check what the app already does. Look up obvious answers yourself.
+Delegate open questions to Readers when tracing the code would help.
+If the request is already satisfied, demonstrate it with a relevant check.
+Report the evidence and finish without a patch. Never invent an edit.
 
 ## Plan and build
 
